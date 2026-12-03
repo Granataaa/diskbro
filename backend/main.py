@@ -1,0 +1,28 @@
+"""Application factory: run with `uvicorn backend.main:create_app --factory`."""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from backend.api.health import router as health_router
+from backend.config import Settings
+from backend.db.session import create_db_engine, create_session_factory
+from backend.models import create_tables
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the FastAPI application and wire it to the configured database."""
+    settings = settings or Settings()
+    engine = create_db_engine(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        create_tables(engine)
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="diskbro", lifespan=lifespan)
+    app.state.session_factory = create_session_factory(engine)
+    app.include_router(health_router, prefix="/api")
+    return app

@@ -1,1 +1,17 @@
 others/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Tool caches and reports
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local SQLite databases
+*.db
+
+# Environment files
+.env

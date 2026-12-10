@@ -6,10 +6,10 @@ on:
   push:
     branches: [main]
 
-# A new push to the same branch or PR cancels the run still in progress.
+# A new push to a PR cancels the run still in progress; runs on main are not interrupted.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A new push to a PR cancels the run still in progress; runs on main are not interrupted.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, format and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Check formatting
+        run: uv run ruff format --check --diff .
+      - name: Type check
+        run: uv run ty check
+
+  test:
+    name: Unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Keep the other systems running when one fails, to see every broken platform at once.
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest # Linux x86_64
+          - ubuntu-24.04-arm # Linux ARM64
+          - macos-latest # macOS ARM64
+          - windows-latest # Windows x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dependencies
+        run: uv sync --locked
+      # Coverage below 90% fails this step (see [tool.coverage.report] in pyproject.toml).
+      - name: Run unit tests with coverage
+        run: uv run pytest
+      - name: Write coverage summary
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"

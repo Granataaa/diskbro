@@ -41,9 +41,10 @@ There is no logout endpoint: logging out means the frontend discards the token.
 ### Errors
 
 Errors use FastAPI's default body, unchanged; there is no custom error handler.
-The body has one of two forms.
+Every error except `500` has a JSON body, in one of two forms.
+An unexpected server error is the exception: `500` with the plain-text body `Internal Server Error`, not JSON.
 
-Every error except 422 has a `detail` string:
+Every error except 422 and 500 has a `detail` string:
 
 ```json
 {"detail": "Album not found"}
@@ -66,7 +67,7 @@ Every 422 has a `detail` list, one item per problem found:
 ```
 
 - Each item has `type`, `loc`, `msg`, `input` and, optionally, `ctx`.
-- `ctx` keys depend on `type`: `{"ge": 1}` for `greater_than_equal`, `{"error": "..."}` for `json_invalid`. It is absent for other types, such as `"type": "missing"`.
+- `ctx` holds the parameters of the rule that failed, e.g. `{"ge": 1}` for `greater_than_equal`, `{"le": 100}` for `less_than_equal`, `{"error": "..."}` for `json_invalid`. It is absent for types without parameters, such as `missing` and `int_parsing`.
 - Input rules checked outside the schema (e.g. the extra album rules of #19, the 0.5-step score rule) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
@@ -96,6 +97,7 @@ Fixed `detail` texts:
 | 404 | Resource not found |
 | 409 | Conflict: username taken, duplicate album |
 | 422 | Validation error: every input rule, including those checked outside the schema and those #19 adds |
+| 500 | Unexpected server error; plain-text body, not JSON |
 
 **No 400 is used.**
 
@@ -355,7 +357,7 @@ These are the [Album detail](#album-detail) fields without `id`, `discogs_id`, `
 
 **Login:** not required.
 
-**Success:** `200`, a plain JSON array (not paginated) of the distinct genre names of the albums in the database, sorted.
+**Success:** `200`, a plain JSON array (not paginated) of the distinct genre names of the albums in the database, sorted A→Z, case-insensitive.
 
 ```json
 ["Electronic", "Jazz", "Rock"]
@@ -369,7 +371,8 @@ These are the [Album detail](#album-detail) fields without `id`, `discogs_id`, `
 
 **Login:** not required.
 
-**Success:** `200`, a plain JSON array (not paginated) of the distinct label names of the albums in the database, sorted.
+**Success:** `200`, a plain JSON array (not paginated) of the distinct label names of the albums in the database, sorted A→Z, case-insensitive.
+Albums without a label add nothing: `null` never appears in the list.
 
 ```json
 ["Blue Note", "Columbia", "Warp"]
@@ -380,7 +383,6 @@ These are the [Album detail](#album-detail) fields without `id`, `discogs_id`, `
 ## Auth
 
 For how protected endpoints receive the token, see [Authentication](#authentication).
-**Token format, expiry and where the frontend stores the token are decided in #12.**
 
 ### Register
 
@@ -627,7 +629,7 @@ Removes the logged-in user's rating of the album.
 - `year_from` greater than `year_to` gives `200` with empty `items`.
 - `position` is 1-based across pages: page 2 with `page_size` 20 starts at position 21.
 
-**Success:** `200`, a [paginated](#pagination) list. Each item has `position` (integer), `album` ([Album summary](#album-summary)), `ranking_score` (number), `average_rating` (number) and `rating_count` (integer).
+**Success:** `200`, a [paginated](#pagination) list. Each item has `position` (integer), `album` ([Album summary](#album-summary)), `ranking_score` (number) and `rating_count` (integer).
 
 ```json
 {
@@ -644,7 +646,6 @@ Removes the logged-in user's rating of the album.
         "average_rating": 4.3
       },
       "ranking_score": 4.06,
-      "average_rating": 4.3,
       "rating_count": 12
     }
   ],
@@ -674,7 +675,7 @@ ranking_score = (v × R + m × C) / (v + m)
 | `m` | `5`, a fixed constant: the number of ratings at which the album's own average and the site average weigh the same |
 
 - `ranking_score` is rounded half up to 2 decimals.
-- `average_rating` stays the album's real average (see [Average rating](#average-rating)): the frontend shows it, while `ranking_score` only sets the order.
+- `album.average_rating` stays the album's real average (see [Average rating](#average-rating)): the frontend shows it, while `ranking_score` only sets the order.
 
 Example with `C = 3.5`: an album with 1 rating of 5 scores (1 × 5 + 5 × 3.5) / 6 = `3.75`; an album with 100 ratings averaging 4.9 scores (100 × 4.9 + 5 × 3.5) / 105 = `4.83`, and ranks above it.
 
@@ -733,4 +734,6 @@ Example with `C = 3.5`: an album with 1 rating of 5 scores (1 × 5 + 5 × 3.5) /
 {"status": "ok"}
 ```
 
-**Errors:** none specific to this endpoint.
+**Errors:**
+
+- `500` → the database is unreachable → plain-text body `Internal Server Error`.

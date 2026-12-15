@@ -15,3 +15,10 @@ htmlcov/
 
 # Environment files
 .env
+
+# Agents
+.agents/plans/**
+.claude/plans/**
+.claude/worktrees/**
+.claude/settings.local.json
+CLAUDE.local.md

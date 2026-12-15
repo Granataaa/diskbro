@@ -3,7 +3,8 @@
 Web app to discover, catalogue and rate music albums, with data imported from Discogs.
 Backend: FastAPI, SQLAlchemy 2 and SQLite (`backend/`), tests with pytest (`tests/`);
 frontend: React + TypeScript + Tailwind (Vite).
-Python 3.13, managed with uv.
+Python 3.13, managed with uv. The frontend is in `frontend/`, managed with npm; its Node version is
+in `.node-version`.
 
 ## Commands
 
@@ -14,7 +15,18 @@ uv run pytest                                      # tests with coverage, fails 
 uv run ruff check . && uv run ruff format --check . && uv run ty check   # lint, format, types
 ```
 
-Run the tests, lint, format and type checks before pushing: CI runs the same on every pull request.
+Frontend, from `frontend/`:
+
+```sh
+npm ci              # install dependencies
+npm run dev         # run the app; a 502 on `/api` means the API is not running
+npm test            # tests with coverage, fails under 90%
+npm run typecheck   # types only
+npm run build       # type check and build
+```
+
+Before pushing, run the backend tests, lint, format and type checks, and the frontend tests and
+build: CI runs the same on every pull request.
 
 ## Hard rules
 

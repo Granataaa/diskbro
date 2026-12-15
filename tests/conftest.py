@@ -5,9 +5,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
 from backend.config import Settings
+from backend.db.session import create_db_engine, create_session_factory
 from backend.main import create_app
+from backend.models import create_tables
 
 
 @pytest.fixture
@@ -22,3 +25,12 @@ def client(database_url: str) -> Iterator[TestClient]:
     app = create_app(Settings(database_url=database_url))
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def session_factory(database_url: str) -> Iterator[sessionmaker[Session]]:
+    """Session factory of a temporary database with every table created."""
+    engine = create_db_engine(database_url)
+    create_tables(engine)
+    yield create_session_factory(engine)
+    engine.dispose()

@@ -14,11 +14,11 @@ uv run pytest                                      # tests with coverage, fails 
 uv run ruff check . && uv run ruff format --check . && uv run ty check   # lint, format, types
 ```
 
-Run them all before pushing: CI runs the same on every pull request.
+Run the tests, lint, format and type checks before pushing: CI runs the same on every pull request.
 
 ## Hard rules
 
-- Never `# noqa` or `type: ignore`: fix the code instead.
+- Never `# noqa`, `type: ignore` or `ty: ignore`: fix the code instead.
 - Never call the real Discogs API in tests: always mock it.
 - Everything in English: code, comments, docs, commits, PRs.
 - Never commit to `main`: every change goes through a branch and a PR reviewed by the other team

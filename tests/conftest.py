@@ -1,6 +1,7 @@
-"""Shared fixtures: an app wired to a temporary SQLite database."""
+"""Shared fixtures: an app, database sessions and fake albums on a temporary SQLite database."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.config import Settings
 from backend.db.session import create_db_engine, create_session_factory
 from backend.main import create_app
-from backend.models import create_tables
+from backend.models import Album, create_tables
 
 
 @pytest.fixture
@@ -34,3 +35,19 @@ def session_factory(database_url: str) -> Iterator[sessionmaker[Session]]:
     create_tables(engine)
     yield create_session_factory(engine)
     engine.dispose()
+
+
+@pytest.fixture
+def create_album(session_factory: sessionmaker[Session]) -> Callable[..., Album]:
+    """Function that saves a fake album, with any field given by name."""
+    numbers = count(1)
+
+    def create(**fields: object) -> Album:
+        """Save an album with a title unique within the test, unless one is given."""
+        album = Album(**{"title": f"Album {next(numbers)}", "artist": "Fake Artist", **fields})
+        with session_factory() as session:
+            session.add(album)
+            session.commit()
+        return album
+
+    return create

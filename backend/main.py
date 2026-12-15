@@ -18,6 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        """Create the tables on startup and release the engine's connections on shutdown."""
         create_tables(engine)
         yield
         engine.dispose()

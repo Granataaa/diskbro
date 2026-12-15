@@ -2,6 +2,9 @@
 
 How this repo is set up for coding agents, and how to hook yours in.
 
+Skill commands use the agent-toolkit plugin form; see [Workflow](workflow.md#tasks) for how to
+install it and the prefix-free form.
+
 ## Layout
 
 - `AGENTS.md` — the entry file every agent loads: commands, hard rules, and links to the docs
@@ -9,7 +12,8 @@ How this repo is set up for coding agents, and how to hook yours in.
 - `.agents/docs/` — agent-facing docs, each linked from `AGENTS.md` with a "read when…" hook.
   Add a doc only when it has content; link it the same way (plain markdown link, never an
   `@path` import, which would load it in every session).
-- `.agents/skills/<name>/` — shared skills, one folder each.
+- `.agents/skills/<name>/` — shared skills, one folder each; none yet, so the folder and its
+  `.claude/skills` link appear with the first one (see below).
 - `.agents/plans/` — task planning files, gitignored.
 
 ## Adding a skill

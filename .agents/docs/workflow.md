@@ -2,7 +2,11 @@
 
 ## Tasks
 
-Every task is a GitHub issue, worked with the agent-toolkit plugin's RPAC skills, in order:
+Every task is a GitHub issue, worked with the
+[agent-toolkit](https://github.com/eai-org/agent-toolkit#how-to-install-the-skills) RPAC
+(Refine → Plan → Act → Consolidate) skills, in order. Commands are shown in the plugin form
+`/agent-toolkit:<skill>`; with a non-plugin install (`install.sh`), drop the `agent-toolkit:`
+prefix:
 
 1. `/agent-toolkit:refine-ticket <issue URL>` → requirements (it fetches the ticket itself).
 2. `/agent-toolkit:harden-artifact` on the requirements.
@@ -14,7 +18,9 @@ Every task is a GitHub issue, worked with the agent-toolkit plugin's RPAC skills
 7. `/agent-toolkit:self-review` → fix the findings, commit.
 8. `/agent-toolkit:handover` → PR description; the other team member reviews the PR.
 
-Small changes (a few lines, e.g. review fixes) skip steps 1–5.
+Small changes (a few lines) skip steps 1–6: make the change on a branch cut from an up-to-date
+`main`, then go on from step 7. Fixes for a PR under review go on that PR's branch: step 7, then
+push.
 
 PR review comments: `/agent-toolkit:fetch-pr-review`, then `/agent-toolkit:refine-pr-review`.
 

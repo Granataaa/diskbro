@@ -1,23 +1,12 @@
 """Tests of the Album model on a temporary SQLite database."""
 
-from collections.abc import Iterator
-
 import pytest
 from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.db.session import create_db_engine, create_session_factory
-from backend.models import Album, Track, create_tables
-
-
-@pytest.fixture
-def session_factory(database_url: str) -> Iterator[sessionmaker[Session]]:
-    """Session factory of a temporary database with every table created."""
-    engine = create_db_engine(database_url)
-    create_tables(engine)
-    yield create_session_factory(engine)
-    engine.dispose()
+from backend.db.session import create_db_engine
+from backend.models import Album, Track
 
 
 def save_albums(session_factory: sessionmaker[Session], *albums: Album) -> None:

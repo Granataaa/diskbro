@@ -68,7 +68,7 @@ Every 422 has a `detail` list, one item per problem found:
 
 - Each item has `type`, `loc`, `msg`, `input` and, optionally, `ctx`.
 - `ctx` holds the parameters of the rule that failed, e.g. `{"ge": 1}` for `greater_than_equal`, `{"le": 100}` for `less_than_equal`, `{"error": "..."}` for `json_invalid`. It is absent for types without parameters, such as `missing` and `int_parsing`.
-- Input rules checked outside the schema (e.g. the extra album rules of #19, the 0.5-step score rule) build the same list items.
+- Input rules checked outside the schema (e.g. the extra album rules of #19) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
 
@@ -137,11 +137,11 @@ Paginated endpoints: [List albums](#list-albums), [List my ratings](#list-my-rat
 | `title` | string | |
 | `artist` | string | |
 | `year` | integer or null | Release year |
-| `genres` | array of strings | Possibly empty |
+| `genres` | array of strings | Names from [Genres](#genres), possibly empty |
 | `label` | string or null | |
 | `cover_url` | string or null | |
 | `tracklist` | array of track objects | Possibly empty |
-| `discogs_id` | integer or null | `null` for albums added by users |
+| `discogs_id` | integer or null | Discogs release id, not the master id; `null` for albums added by users |
 | `average_rating` | number or null | See [Average rating](#average-rating) |
 | `rating_count` | integer | See [Average rating](#average-rating) |
 
@@ -151,7 +151,7 @@ Track object:
 |---|---|---|
 | `position` | string | As Discogs gives it, e.g. `"A1"` |
 | `title` | string | |
-| `duration` | string or null | As Discogs gives it, e.g. `"3:45"`; `null` when unknown |
+| `duration` | string or null | As Discogs gives it, e.g. `"3:45"`; `null` when unknown (Discogs sends `""`, the import converts it) |
 
 There is no separate Discogs "styles" field.
 
@@ -192,6 +192,28 @@ The subset of [Album detail](#album-detail) used in lists: `id`, `title`, `artis
   "average_rating": 4.3
 }
 ```
+
+### Genres
+
+The only genre names an album can have are the Discogs genres, spelled exactly like this:
+
+- `Blues`
+- `Brass & Military`
+- `Children's`
+- `Classical`
+- `Electronic`
+- `Folk, World, & Country`
+- `Funk / Soul`
+- `Hip Hop`
+- `Jazz`
+- `Latin`
+- `Non-Music`
+- `Pop`
+- `Reggae`
+- `Rock`
+- `Stage & Screen`
+
+The add-album form offers this list, not [List genres](#list-genres), which returns only the genres already used by an album.
 
 ### Average rating
 
@@ -300,7 +322,7 @@ Albums are sorted by title A→Z, case-insensitive, then by `id` ascending.
 | `title` | string | yes | – | |
 | `artist` | string | yes | – | |
 | `year` | integer or null | no | `null` | Release year |
-| `genres` | array of strings | no | `[]` | |
+| `genres` | array of strings | no | `[]` | Each one a name from [Genres](#genres), matched exactly, case included |
 | `label` | string or null | no | `null` | |
 | `cover_url` | string or null | no | `null` | |
 | `tracklist` | array of track objects | no | `[]` | Track object as in [Album detail](#album-detail) |
@@ -347,7 +369,7 @@ These are the [Album detail](#album-detail) fields without `id`, `discogs_id`, `
 
 - `401` → token missing, invalid or expired → `"Not authenticated"`.
 - `409` → an album with the same `title` and the same `artist` exists, compared case-insensitively and ignoring leading and trailing spaces → `"Album already exists"`.
-- `422` → invalid body → validation error list, see [Errors](#errors).
+- `422` → invalid body, or a genre outside [Genres](#genres) (e.g. `jazz`) → validation error list, see [Errors](#errors).
 
 ## Filter options
 
@@ -477,7 +499,7 @@ Only the logged-in user's own profile exists: there are no public endpoints for 
 | `page` | integer | no | `1` | See [Pagination](#pagination) |
 | `page_size` | integer | no | `20` | See [Pagination](#pagination) |
 
-**Success:** `200`, a [paginated](#pagination) list of the logged-in user's ratings, newest `rated_at` first.
+**Success:** `200`, a [paginated](#pagination) list of the logged-in user's ratings, newest `rated_at` first, then by album `id` ascending.
 Each item has `album` ([Album summary](#album-summary)), `score` (number) and `rated_at` (timestamp).
 `rated_at` is set when the rating is created and updated when it is changed.
 
@@ -620,7 +642,7 @@ Removes the logged-in user's rating of the album.
 
 - The period is a release-year range: `year_from` to `year_to`, both inclusive.
 - Only albums with at least one rating appear.
-- Albums are ordered by a weighted score, `ranking_score`, so that an album with few high ratings does not outrank one with many: one 5-star rating must not beat a hundred ratings averaging 4.9. See [Ranking score](#ranking-score).
+- Albums are ordered by a weighted score, `ranking_score`, so that an album with few high ratings does not easily outrank one with many: with a site average of 3.5, one 5-star rating ranks below a hundred ratings averaging 4.9. See [Ranking score](#ranking-score).
 - Order:
   1. highest `ranking_score` first — the rounded value returned, so albums showing the same score fall through to the next rules;
   2. then higher `rating_count`;

@@ -7,6 +7,9 @@ so that create_tables() creates it at startup.
 from sqlalchemy import Engine
 
 from backend.db.base import Base
+from backend.models.album import Album, Track
+
+__all__ = ["Album", "Track", "create_tables"]
 
 
 def create_tables(engine: Engine) -> None:

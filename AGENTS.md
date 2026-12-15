@@ -1,7 +1,8 @@
 # diskbro
 
 Web app to discover, catalogue and rate music albums, with data imported from Discogs.
-Backend: FastAPI, SQLAlchemy 2 and SQLite (`backend/`), tests with pytest (`tests/`); frontend: React.
+Backend: FastAPI, SQLAlchemy 2 and SQLite (`backend/`), tests with pytest (`tests/`);
+frontend: React + TypeScript + Tailwind (Vite).
 Python 3.13, managed with uv.
 
 ## Commands
@@ -18,6 +19,7 @@ Run them all before pushing: CI runs the same on every pull request.
 ## Hard rules
 
 - Never `# noqa` or `type: ignore`: fix the code instead.
+- Never call the real Discogs API in tests: always mock it.
 - Everything in English: code, comments, docs, commits, PRs.
 - Never commit to `main`: every change goes through a branch and a PR reviewed by the other team
   member.
@@ -26,6 +28,8 @@ Run them all before pushing: CI runs the same on every pull request.
 
 - [Workflow](.agents/docs/workflow.md) — read before starting a task, or before any branch,
   commit or PR.
+- [Architecture](.agents/docs/architecture.md) — read before adding a dependency, a service, or
+  frontend code.
 - [Conventions](.agents/docs/conventions.md) — read before writing or reviewing code or tests.
 - [API contract](docs/api-contract.md) — read before adding or changing an endpoint, or the
   frontend code that calls one.

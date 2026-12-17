@@ -1,11 +1,11 @@
 # Conventions
 
-## Code
+## Python code
 
 - Every module and every non-test function has a docstring, one line when it fits.
 - Settings are environment variables prefixed `DISKBRO_`, declared in `backend/config.py`.
 
-## Tests
+## Python tests
 
 - Name tests `test_<subject>_<expected result>[_when_<condition>]`, e.g.
   `test_health_reports_ok_when_database_is_reachable`.
@@ -17,3 +17,11 @@
   `create_album(year=1959)`. Tests of the `Album` model itself build `Album(...)` directly.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
   helper. `monkeypatch` is for environment variables and the working directory.
+
+## Frontend
+
+- All API calls go through `apiRequest` in `frontend/src/api/client.ts`.
+- Pages load data with TanStack Query.
+- Add a doc comment only when the name and types don't say enough.
+- Tests sit beside the file they test and never call a real server.
+- Test names are plain sentences, e.g. `returns undefined for a 204`.

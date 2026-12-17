@@ -10,6 +10,11 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+
 # Local SQLite databases
 *.db
 

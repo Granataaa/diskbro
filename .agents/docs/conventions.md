@@ -1,5 +1,9 @@
 # Conventions
 
+## Docs
+
+- When a change makes a doc statement false or incomplete, fix it in the same PR.
+
 ## Python code
 
 - Every module and every non-test function has a docstring, one line when it fits.
@@ -11,7 +15,8 @@
   `test_health_reports_ok_when_database_is_reachable`.
 - Split each test body with `# Arrange`, `# Act`, `# Assert` comments (omit an empty section).
 - HTTP tests use the `client` fixture from `tests/conftest.py`: an app on a temporary SQLite
-  database, never the real `diskbro.db`.
+  database, never the real `diskbro.db`. It has no frontend build: tests that need one go in
+  `tests/test_frontend.py`, which has its own fixtures.
 - Tests that need data use the shared fixtures in `tests/conftest.py`: `session_factory` to open
   database sessions, and `create_album` to save fake albums, with any field given by name, e.g.
   `create_album(year=1959)`. Tests of the `Album` model itself build `Album(...)` directly.

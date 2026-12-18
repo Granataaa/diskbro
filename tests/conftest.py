@@ -21,9 +21,9 @@ def database_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture
-def client(database_url: str) -> Iterator[TestClient]:
-    """HTTP client of an app started on the temporary database."""
-    app = create_app(Settings(database_url=database_url))
+def client(database_url: str, tmp_path: Path) -> Iterator[TestClient]:
+    """HTTP client of an app on the temporary database, without a frontend build."""
+    app = create_app(Settings(database_url=database_url, frontend_dir=tmp_path / "no-build"))
     with TestClient(app) as test_client:
         yield test_client
 

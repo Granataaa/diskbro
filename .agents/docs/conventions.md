@@ -1,5 +1,9 @@
 # Conventions
 
+## Docs
+
+- When a change makes a doc statement false or incomplete, fix it in the same PR.
+
 ## Python code
 
 - Every module and every non-test function has a docstring, one line when it fits.

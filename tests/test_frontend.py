@@ -20,6 +20,14 @@ SECRET = "outside the build folder"
 ANY = {"accept": "*/*"}
 HTML = {"accept": "text/html"}
 any_accept_header = pytest.mark.parametrize("headers", [ANY, HTML], ids=["any", "html"])
+every_content_type = pytest.mark.parametrize(
+    ("path", "content_type"),
+    [
+        ("/assets/app.js", "text/javascript"),
+        ("/assets/app.css", "text/css"),
+        ("/logo.svg", "image/svg+xml"),
+    ],
+)
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows path syntax")
 
 
@@ -32,6 +40,7 @@ def build_dir(tmp_path: Path) -> Path:
     (build_dir / "index.html").write_text(APP_HTML)
     (build_dir / "assets" / "app.js").write_text("console.log('fake');")
     (build_dir / "assets" / "app.css").write_text("body {}")
+    (build_dir / "logo.svg").write_text("<svg/>")
     return build_dir
 
 
@@ -60,10 +69,7 @@ def test_root_returns_the_app(frontend_client: TestClient, headers: dict[str, st
 
 
 @any_accept_header
-@pytest.mark.parametrize(
-    ("path", "content_type"),
-    [("/assets/app.js", "text/javascript"), ("/assets/app.css", "text/css")],
-)
+@every_content_type
 def test_build_file_has_its_content_type(
     frontend_client: TestClient, path: str, content_type: str, headers: dict[str, str]
 ) -> None:
@@ -75,19 +81,20 @@ def test_build_file_has_its_content_type(
     assert response.headers["content-type"].startswith(content_type)
 
 
-def test_javascript_keeps_its_content_type_when_system_says_otherwise(
-    settings: Settings, mocker: MockerFixture
+@every_content_type
+def test_build_file_keeps_its_content_type_when_system_says_otherwise(
+    settings: Settings, mocker: MockerFixture, path: str, content_type: str
 ) -> None:
     # Arrange
     mimetypes.init()
-    mocker.patch.dict(mimetypes.types_map, {".js": "text/plain"})
+    mocker.patch.dict(mimetypes.types_map, {Path(path).suffix: "text/plain"})
 
     # Act
     with TestClient(create_app(settings)) as client:
-        response = client.get("/assets/app.js")
+        response = client.get(path)
 
     # Assert
-    assert response.headers["content-type"].startswith("text/javascript")
+    assert response.headers["content-type"].startswith(content_type)
 
 
 @pytest.mark.parametrize("path", ["/rankings", "/albums/1", "/apiary"])
@@ -224,13 +231,12 @@ def test_api_works_without_the_app_when_there_is_no_build(client: TestClient) ->
     assert root.status_code == 404
 
 
+@pytest.mark.parametrize("missing", ["index.html", "assets"])
 def test_api_works_without_the_app_when_build_is_incomplete(
-    settings: Settings, build_dir: Path
+    settings: Settings, build_dir: Path, missing: str
 ) -> None:
     # Arrange
-    for file in (build_dir / "assets").iterdir():
-        file.unlink()
-    (build_dir / "assets").rmdir()
+    (build_dir / missing).rename(build_dir / f"old-{missing}")
 
     # Act
     with TestClient(create_app(settings)) as client:

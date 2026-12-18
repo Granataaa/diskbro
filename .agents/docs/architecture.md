@@ -12,8 +12,8 @@
   dev server proxies `/api` to FastAPI.
 - FastAPI looks for the build in `frontend/dist` (`DISKBRO_FRONTEND_DIR`) only at startup: restart
   it after the first build. Without a build, only the API runs.
-- Every API route lives under `/api`. `/api` and `/assets` (build files) can never be page
-  addresses.
+- Every API route lives under `/api`. `/api`, `/assets` (build files) and FastAPI's `/docs`,
+  `/redoc` and `/openapi.json` can never be page addresses.
 - ChromaDB runs embedded in the app, no separate server.
 - Discogs data is imported locally with a script and committed as JSON; the app loads it into
   SQLite at startup. The Discogs token stays in `.env`, never in code or CI.

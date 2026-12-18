@@ -26,7 +26,8 @@ def serve_frontend(app: FastAPI, build_dir: Path) -> None:
         mimetypes.add_type(content_type, extension)
 
     router = APIRouter(dependencies=[Depends(reject_api_paths)])
-    # Every other path gets the app, which shows the right page or "Page not found".
+    # A path with no build file gets the app when a browser opens it (it accepts text/html): the app
+    # shows the right page or "Page not found". Other clients get a 404.
     router.frontend("/", directory=build_dir, fallback="index.html")
     # A missing build file must be a 404, not the app's HTML.
     router.frontend("/assets", directory=assets_dir, fallback=None)

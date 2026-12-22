@@ -18,19 +18,25 @@ uv run ruff check . && uv run ruff format --check . && uv run ty check   # lint,
 Frontend, from `frontend/`:
 
 ```sh
-npm ci              # install dependencies
-npm run dev         # run the app; a 502 on `/api` means the API is not running
-npm test            # tests with coverage, fails under 90%
-npm run typecheck   # types only
-npm run build       # type check and build
+npm ci                 # install dependencies
+npm run dev            # run the app; a 502 on `/api` means the API is not running
+npm test               # tests with coverage, fails under 90%
+npm run lint           # lint, warnings fail
+npm run format:check   # formatting, changes nothing
+npm run format         # apply the formatting
+npm run typecheck      # types only
+npm run build          # type check and build
 ```
 
-Before pushing, run the backend tests, lint, format and type checks, and the frontend tests and
-build: CI runs the same on every pull request.
+Before pushing, run the backend tests, lint, format and type checks, and the frontend tests, lint,
+format and type checks, and build: CI runs the same on every pull request.
 
 ## Hard rules
 
-- Never `# noqa`, `type: ignore` or `ty: ignore`: fix the code instead.
+- Never switch off a check in the code (`# noqa`, `type: ignore`, `ty: ignore`, `eslint-disable`,
+  `/* eslint … */`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `prettier-ignore`): fix the
+  code instead. An ESLint rule that is wrong for the project is changed in
+  `frontend/eslint.config.js`.
 - Never call the real Discogs API in tests: always mock it.
 - Everything in English: code, comments, docs, commits, PRs.
 - Never commit to `main`: every change goes through a branch and a PR reviewed by the other team

@@ -28,9 +28,7 @@ describe("pages", () => {
     expect(
       within(screen.getByRole("main")).getByRole("heading", { level: 1, name: heading }),
     ).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("banner")).getByRole("navigation"),
-    ).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).getByRole("navigation")).toBeInTheDocument();
   });
 });
 

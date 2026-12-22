@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError, apiRequest, type ApiRequestOptions, NetworkError } from "./client";
 
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
+  const fetchMock = vi
+    .fn<(url: string, init?: RequestInit) => Promise<Response>>()
+    .mockResolvedValue(response);
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -11,7 +13,7 @@ function stubFetch(response: Response) {
 function sentRequest(fetchMock: ReturnType<typeof stubFetch>) {
   expect(fetchMock).toHaveBeenCalledOnce();
   const [url, init] = fetchMock.mock.calls[0];
-  return { url: new URL(String(url), "http://localhost"), init, headers: new Headers(init?.headers) };
+  return { url: new URL(url, "http://localhost"), init, headers: new Headers(init?.headers) };
 }
 
 async function requestError(path: string): Promise<unknown> {
@@ -102,7 +104,9 @@ describe("responses", () => {
   });
 
   it("throws the detail list of a 422", async () => {
-    const detail = [{ type: "int_parsing", loc: ["path", "id"], msg: "Not an integer", input: "x" }];
+    const detail = [
+      { type: "int_parsing", loc: ["path", "id"], msg: "Not an integer", input: "x" },
+    ];
     stubFetch(Response.json({ detail }, { status: 422 }));
 
     const error = await requestError("/albums/x");

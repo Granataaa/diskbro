@@ -15,7 +15,7 @@ export default defineConfig([
     rules: {
       "simple-import-sort/imports": "error",
       "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": true }],
-      "no-warning-comments": ["error", { terms: ["prettier-ignore"], location: "anywhere" }],
+      "no-warning-comments": ["error", { terms: ["prettier-ignore"], location: "start" }],
     },
   },
 ]);

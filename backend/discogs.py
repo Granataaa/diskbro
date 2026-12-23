@@ -64,7 +64,8 @@ class DiscogsClient:
     def __init__(self) -> None:
         """Read the token from the settings and prepare the HTTP client."""
         token = DiscogsSettings().discogs_token.get_secret_value()
-        # httpx2 refuses a token with other characters, and its error shows the whole token.
+        # A line break or a non-ASCII letter makes httpx2 raise an error that is not a DiscogsError,
+        # and for a line break that error shows the whole token.
         if not (token and token.isascii() and token.isprintable()):
             raise DiscogsTokenMissingError(
                 "DISKBRO_DISCOGS_TOKEN is missing, empty or has characters that a token cannot have"
@@ -130,6 +131,9 @@ class DiscogsClient:
                 f"Connection problem with Discogs: {type(error).__name__}"
             ) from error
         except httpx2.DecodingError as error:
+            # A failed status still decides the error, so that a 429 or a 5xx is sent again.
+            if not response.is_success:
+                raise self._to_error(response, None) from error
             raise DiscogsResponseError(
                 f"Discogs answered {response.status_code} with a body that cannot be decompressed"
             ) from error

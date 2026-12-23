@@ -260,6 +260,20 @@ def test_next_request_waits_when_a_failed_one_used_up_the_limit(
         (httpx2.ConnectError("failed"), 5, "ConnectError"),
         (httpx2.ReadTimeout("failed"), 5, "ReadTimeout"),
         (httpx2.RemoteProtocolError("failed"), 5, "RemoteProtocolError"),
+        (
+            httpx2.Response(
+                429,
+                headers={"Retry-After": "90", "Content-Encoding": "gzip"},
+                content=iter([b"abc"]),
+            ),
+            90,
+            "429",
+        ),
+        (
+            httpx2.Response(503, headers={"Content-Encoding": "gzip"}, content=iter([b"abc"])),
+            5,
+            "503",
+        ),
     ],
     ids=[
         "429",
@@ -272,6 +286,8 @@ def test_next_request_waits_when_a_failed_one_used_up_the_limit(
         "connect-error",
         "read-timeout",
         "remote-protocol-error",
+        "429-broken-body",
+        "503-broken-body",
     ],
 )
 def test_request_is_sent_again_after_one_logged_wait_when_it_fails_once(

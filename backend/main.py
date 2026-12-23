@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from backend.api.health import router as health_router
 from backend.config import Settings
 from backend.db.session import create_db_engine, create_session_factory
+from backend.frontend import serve_frontend
 from backend.models import create_tables
 
 
@@ -26,4 +27,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="diskbro", lifespan=lifespan)
     app.state.session_factory = create_session_factory(engine)
     app.include_router(health_router, prefix="/api")
+    serve_frontend(app, settings.frontend_dir)
     return app

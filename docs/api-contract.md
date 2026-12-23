@@ -8,7 +8,7 @@ FastAPI's generated `/docs` page shows what is implemented; this file shows what
 
 ### Prefix
 
-Every route is under the `/api` prefix: `backend/main.py` mounts every router with `prefix="/api"`.
+Every API route is under the `/api` prefix: `backend/main.py` mounts every API router with `prefix="/api"`.
 The paths in this file are full paths, prefix included.
 
 ### Naming

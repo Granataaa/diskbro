@@ -14,6 +14,22 @@
   it after the first build. Without a build, only the API runs.
 - Every API route lives under `/api`. `/api`, `/assets` (build files) and FastAPI's `/docs`,
   `/redoc` and `/openapi.json` can never be page addresses.
+- Backend layers, plain functions unless they hold state (`LoginLimiter`):
+  - Router, `backend/api/`: HTTP only; calls a service and turns its exceptions into
+    `HTTPException`.
+  - Schema, `backend/schemas/`: request and response shapes, input rules.
+  - Service, `backend/services/`: business rules; commits; raises its own exceptions, knows nothing
+    of HTTP.
+  - Repository, `backend/repositories/`: queries; takes the `Session` first; may `flush`, never
+    commits.
+- Login gives a JWT signed with HS256, valid for 7 days and not stored by the backend. The frontend
+  keeps it in `localStorage`, and all open tabs log in and out together.
+- `DISKBRO_SECRET_KEY` (optional, at least 32 bytes) signs the tokens. Without it each start makes a
+  random key, so a restart, `uvicorn --reload` included, logs everyone out. Set it when running
+  several server processes, and change it with every new database: user ids restart from 1, so an
+  old token would log in as someone else.
+- Passwords are hashed with Argon2, through `pwdlib`.
+- Failed logins are counted in memory, separately in each server process.
 - ChromaDB runs embedded in the app, no separate server.
 - Discogs data is imported locally with a script and committed as JSON (see
   [Seed data](../../docs/seed-data.md)); the app loads it into SQLite at startup. The Discogs token

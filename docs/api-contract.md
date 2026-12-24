@@ -36,7 +36,8 @@ A missing, invalid or expired token gives `401 {"detail": "Not authenticated"}` 
 
 There is no logout endpoint: logging out means the frontend discards the token.
 
-**Token format, expiry and where the frontend stores the token are decided in #12.**
+The token is a JWT signed by the backend, valid for 7 days from login and never renewed.
+Clients treat it as opaque text; the frontend stores it in `localStorage`.
 
 ### Errors
 
@@ -83,6 +84,7 @@ Fixed `detail` texts:
 | 404 | Unknown route (FastAPI default) | `"Not Found"` |
 | 409 | Register with a taken username | `"Username already taken"` |
 | 409 | Add an album that already exists | `"Album already exists"` |
+| 429 | Log in after too many failed logins (header `Retry-After: <seconds>`) | `"Too many failed logins"` |
 
 **The frontend decides on the status code only, never on the `detail` text.**
 
@@ -97,6 +99,7 @@ Fixed `detail` texts:
 | 404 | Resource not found |
 | 409 | Conflict: username taken, duplicate album |
 | 422 | Validation error: every input rule, including those checked outside the schema and those #19 adds |
+| 429 | Too many failed logins |
 | 500 | Unexpected server error; plain-text body, not JSON |
 
 **No 400 is used.**
@@ -416,10 +419,12 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 
 | Name | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `username` | string | yes | – | |
-| `password` | string | yes | – | |
+| `username` | string | yes | – | 3–30 characters among `A-Z a-z 0-9 _ -` |
+| `password` | string | yes | – | 8–64 characters, with at least one capital letter and one special character (not a letter, a digit or a space) |
 
-**Detailed rules (length, allowed characters) are defined by #12.**
+- Lengths count characters, not bytes: an emoji such as `🎵` is one.
+- Nothing is trimmed: a username with a space at the start is a 422.
+- Usernames that differ only in capital letters are the same username; responses return the spelling typed at registration.
 
 ```json
 {"username": "alice", "password": "<password>"}
@@ -433,7 +438,7 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 
 **Errors:**
 
-- `409` → the username is already taken → `"Username already taken"`.
+- `409` → the username is already taken, in any capitalisation → `"Username already taken"`.
 - `422` → invalid body → validation error list, see [Errors](#errors).
 
 ### Log in
@@ -446,8 +451,10 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 
 | Name | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `username` | string | yes | – | |
+| `username` | string | yes | – | In any capitalisation |
 | `password` | string | yes | – | |
+
+The [registration](#register) rules do not apply: a value that breaks them is a 401, not a 422.
 
 ```json
 {"username": "alice", "password": "<password>"}
@@ -462,7 +469,8 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 **Errors:**
 
 - `401` → wrong username or wrong password (same text for both) → `"Invalid username or password"`.
-- `422` → invalid body → validation error list, see [Errors](#errors).
+- `422` → a field is missing or is not a string → validation error list, see [Errors](#errors).
+- `429` → 10 failed logins of the same user in 5 minutes → `"Too many failed logins"`, also with the right password, until the 5 minutes end. The header `Retry-After` gives the seconds left. A successful login resets the count.
 
 There is no logout endpoint, see [Authentication](#authentication).
 

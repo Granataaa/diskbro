@@ -8,6 +8,7 @@
 
 - Every module and every non-test function has a docstring, one line when it fits.
 - Settings are environment variables prefixed `DISKBRO_`, declared in `backend/config.py`.
+- A route that requires a login declares `user: CurrentUserDep`, from `backend/api/dependencies.py`.
 
 ## Python tests
 
@@ -19,7 +20,9 @@
   `tests/test_frontend.py`, which has its own fixtures.
 - Tests that need data use the shared fixtures in `tests/conftest.py`: `session_factory` to open
   database sessions, and `create_album` to save fake albums, with any field given by name, e.g.
-  `create_album(year=1959)`. Tests of the `Album` model itself build `Album(...)` directly.
+  `create_album(year=1959)`. `create_user` does the same for users, whose password is the
+  `user_password` fixture, so a test can log in as them. Tests of a model itself build it directly,
+  e.g. `Album(...)`.
 - Tests that involve Discogs use the `discogs` and `sleep` fixtures from `tests/conftest.py`, so
   that no test reaches the real API or really waits.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom

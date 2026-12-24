@@ -1,4 +1,4 @@
-"""Shared fixtures: an app and fake albums on a temporary SQLite database, and a fake Discogs."""
+"""Shared fixtures: an app, fake albums and users on a temporary database, and a fake Discogs."""
 
 from collections.abc import Callable, Iterator
 from itertools import count
@@ -8,13 +8,15 @@ from unittest.mock import MagicMock
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 from pytest_mock import MockerFixture
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.config import Settings
 from backend.db.session import create_db_engine, create_session_factory
 from backend.main import create_app
-from backend.models import Album, create_tables
+from backend.models import Album, User, create_tables
 
 FAKE_TOKEN = "fake-token-123"
 
@@ -54,6 +56,33 @@ def create_album(session_factory: sessionmaker[Session]) -> Callable[..., Album]
             session.add(album)
             session.commit()
         return album
+
+    return create
+
+
+@pytest.fixture
+def user_password() -> str:
+    """Password of every user saved by create_user, unless a password_hash is given."""
+    return "Bluetrain!"
+
+
+@pytest.fixture
+def create_user(session_factory: sessionmaker[Session], user_password: str) -> Callable[..., User]:
+    """Function that saves a fake user, with any field given by name."""
+    numbers = count(1)
+    # Cheap settings keep the tests fast; a real login still works, as it reads them from the hash.
+    hasher = PasswordHash((Argon2Hasher(time_cost=1, memory_cost=8, parallelism=1),))
+    password_hash = hasher.hash(user_password)
+
+    def create(**fields: object) -> User:
+        """Save a user with a username unique within the test, unless one is given."""
+        user = User(
+            **{"username": f"user-{next(numbers)}", "password_hash": password_hash, **fields}
+        )
+        with session_factory() as session:
+            session.add(user)
+            session.commit()
+        return user
 
     return create
 

@@ -7,11 +7,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from backend.api.albums import router as albums_router
+from backend.api.auth import router as auth_router
 from backend.api.health import router as health_router
 from backend.config import MIN_SECRET_KEY_BYTES, Settings
 from backend.db.session import create_db_engine, create_session_factory
 from backend.frontend import serve_frontend
 from backend.models import create_tables
+from backend.services.login_limiter import LoginLimiter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -31,7 +33,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.secret_key = settings.secret_key.get_secret_value().encode() or secrets.token_bytes(
         MIN_SECRET_KEY_BYTES
     )
+    app.state.login_limiter = LoginLimiter()
     app.include_router(health_router, prefix="/api")
     app.include_router(albums_router, prefix="/api")
+    app.include_router(auth_router, prefix="/api")
     serve_frontend(app, settings.frontend_dir)
     return app

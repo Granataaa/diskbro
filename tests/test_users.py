@@ -105,6 +105,27 @@ def test_current_user_gives_401_when_user_no_longer_exists(
     assert_not_authenticated(response)
 
 
+def test_token_of_a_deleted_user_gives_401_when_another_user_has_registered(
+    client: TestClient,
+    create_user: Callable[..., User],
+    user_password: str,
+    session_factory: sessionmaker[Session],
+) -> None:
+    # Arrange
+    user = create_user()
+    token = log_in(client, user.username, user_password)
+    with session_factory() as session:
+        session.delete(user)
+        session.commit()
+    create_user()
+
+    # Act
+    response = read_me(client, token)
+
+    # Assert
+    assert_not_authenticated(response)
+
+
 def test_token_works_until_just_before_seven_days(
     client: TestClient,
     create_user: Callable[..., User],

@@ -10,6 +10,8 @@ class User(Base):
     """Registered user."""
 
     __tablename__ = "users"
+    # Otherwise SQLite can give a new user the id of a deleted one, whose token would still work.
+    __table_args__ = ({"sqlite_autoincrement": True},)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # NOCASE: SQLite ignores the case of A-Z in the unique constraint and in comparisons, and keeps

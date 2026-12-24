@@ -16,7 +16,9 @@
   `/redoc` and `/openapi.json` can never be page addresses.
 - Backend layers, plain functions unless they hold state (`LoginLimiter`):
   - Router, `backend/api/`: HTTP only; calls a service and turns its exceptions into
-    `HTTPException`.
+    `HTTPException`. A plain read with no business rule, such as `get_current_user` finding the
+    user, calls the repository directly. Only the health check runs its own SQL, to test the
+    database connection.
   - Schema, `backend/schemas/`: request and response shapes, input rules.
   - Service, `backend/services/`: business rules; commits; raises its own exceptions, knows nothing
     of HTTP.

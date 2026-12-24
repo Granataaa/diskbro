@@ -20,6 +20,8 @@
 - Tests that need data use the shared fixtures in `tests/conftest.py`: `session_factory` to open
   database sessions, and `create_album` to save fake albums, with any field given by name, e.g.
   `create_album(year=1959)`. Tests of the `Album` model itself build `Album(...)` directly.
+- Tests that involve Discogs use the `discogs` and `sleep` fixtures from `tests/conftest.py`, so
+  that no test reaches the real API or really waits.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
   helper. `monkeypatch` is for environment variables and the working directory.
 

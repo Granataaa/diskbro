@@ -15,5 +15,16 @@ export function shouldRetryQuery(failureCount: number, error: Error): boolean {
 
 /** A function rather than a shared instance, so that each test gets an empty cache. */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery } } });
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: shouldRetryQuery,
+        // By default no request is sent while the browser is offline: a page would stay on
+        // "Loading…" with no error.
+        networkMode: "always",
+        // networkMode "always" turns this off: a page would keep its error after a reconnect.
+        refetchOnReconnect: true,
+      },
+    },
+  });
 }

@@ -4,9 +4,10 @@ from collections.abc import Callable
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pwdlib import PasswordHash
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.models import Album, Track
+from backend.models import Album, Track, User
 
 
 def test_create_album_saves_album_when_called_without_arguments(
@@ -102,3 +103,45 @@ def test_create_album_is_visible_to_the_app_of_the_client(
     with app_session_factory() as session:
         saved = session.get_one(Album, album.id)
     assert saved.title == album.title
+
+
+def test_create_user_saves_user_with_the_shared_password_when_called_without_arguments(
+    create_user: Callable[..., User],
+    user_password: str,
+    session_factory: sessionmaker[Session],
+) -> None:
+    # Act
+    user = create_user()
+
+    # Assert
+    assert isinstance(user.id, int)
+    with session_factory() as session:
+        saved = session.get_one(User, user.id)
+    assert saved.username == user.username
+    assert PasswordHash.recommended().verify(user_password, saved.password_hash)
+
+
+def test_create_user_saves_every_field_when_all_are_given(
+    create_user: Callable[..., User], session_factory: sessionmaker[Session]
+) -> None:
+    # Act
+    user = create_user(username="Alice", password_hash="fake-hash")
+
+    # Assert
+    with session_factory() as session:
+        saved = session.get_one(User, user.id)
+    for result in (user, saved):
+        assert result.username == "Alice"
+        assert result.password_hash == "fake-hash"
+
+
+def test_create_user_gives_different_usernames_when_called_twice(
+    create_user: Callable[..., User],
+) -> None:
+    # Act
+    first = create_user()
+    second = create_user()
+
+    # Assert
+    assert first.id != second.id
+    assert first.username.casefold() != second.username.casefold()

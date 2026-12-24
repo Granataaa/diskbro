@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 def create_db_engine(database_url: str) -> Engine:
     """Create a SQLite engine usable from FastAPI's worker threads."""
-    return create_engine(database_url, connect_args={"check_same_thread": False})
+    # hide_parameters: otherwise the text of a database error, which can reach the logs, contains
+    # the values of the query, password hashes included.
+    return create_engine(
+        database_url, connect_args={"check_same_thread": False}, hide_parameters=True
+    )
 
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:

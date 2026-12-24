@@ -1,17 +1,22 @@
-"""Shared fixtures: an app, database sessions and fake albums on a temporary SQLite database."""
+"""Shared fixtures: an app and fake albums on a temporary SQLite database, and a fake Discogs."""
 
 from collections.abc import Callable, Iterator
 from itertools import count
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.config import Settings
 from backend.db.session import create_db_engine, create_session_factory
 from backend.main import create_app
 from backend.models import Album, create_tables
+
+FAKE_TOKEN = "fake-token-123"
 
 
 @pytest.fixture
@@ -51,3 +56,17 @@ def create_album(session_factory: sessionmaker[Session]) -> Callable[..., Album]
         return album
 
     return create
+
+
+@pytest.fixture
+def discogs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture) -> MagicMock:
+    """Fake Discogs: replaces the network, with a fake token and no `.env`."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DISKBRO_DISCOGS_TOKEN", FAKE_TOKEN)
+    return mocker.patch.object(httpx2.HTTPTransport, "handle_request")
+
+
+@pytest.fixture
+def sleep(mocker: MockerFixture) -> MagicMock:
+    """Fake `time.sleep`, so that no test really waits."""
+    return mocker.patch("backend.discogs.time.sleep")

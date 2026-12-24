@@ -51,6 +51,8 @@ format and type checks, and build: CI runs the same on every pull request.
 - [Conventions](.agents/docs/conventions.md) — read before writing or reviewing code or tests.
 - [API contract](docs/api-contract.md) — read before adding or changing an endpoint, or the
   frontend code that calls one.
+- [Seed data](docs/seed-data.md) — read before running the Discogs import, changing the album list,
+  or reading the seed file.
 - [Onboarding](.agents/docs/onboarding.md) — read when adding a doc, skill or rule.
 
 ## Plans

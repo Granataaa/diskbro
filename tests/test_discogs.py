@@ -19,23 +19,11 @@ from backend.discogs import (
     DiscogsTokenRefusedError,
     DiscogsUnavailableError,
 )
+from tests.conftest import FAKE_TOKEN
 
-FAKE_TOKEN = "fake-token-123"
 REMAINING = "X-Discogs-Ratelimit-Remaining"
 
-
-@pytest.fixture(autouse=True)
-def discogs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture) -> MagicMock:
-    """Fake Discogs: replaces the network, with a fake token and no `.env`."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DISKBRO_DISCOGS_TOKEN", FAKE_TOKEN)
-    return mocker.patch.object(httpx2.HTTPTransport, "handle_request")
-
-
-@pytest.fixture(autouse=True)
-def sleep(mocker: MockerFixture) -> MagicMock:
-    """Fake `time.sleep`, so that no test really waits."""
-    return mocker.patch("backend.discogs.time.sleep")
+pytestmark = pytest.mark.usefixtures("discogs", "sleep")
 
 
 @pytest.mark.parametrize(

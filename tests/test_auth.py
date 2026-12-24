@@ -178,6 +178,24 @@ def test_login_returns_a_token_when_registered_username_is_typed_in_another_case
     assert body == {"token_type": "bearer"}
 
 
+@pytest.mark.parametrize(
+    ("registered", "typed"),
+    [("Caf\u00e9-noir", "Cafe\u0301-noir"), ("Cafe\u0301-noir", "Caf\u00e9-noir")],
+    ids=["registered as one character", "registered as letter and accent"],
+)
+def test_login_works_when_accent_is_encoded_in_another_way(
+    registered: str, typed: str, client: TestClient
+) -> None:
+    # Arrange
+    register(client, "Alice", registered)
+
+    # Act
+    response = log_in(client, "Alice", typed)
+
+    # Assert
+    assert response.status_code == 200
+
+
 def test_login_works_for_a_user_of_the_factory(
     client: TestClient, create_user: Callable[..., User], user_password: str
 ) -> None:

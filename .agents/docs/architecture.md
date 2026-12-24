@@ -30,7 +30,7 @@
   random key, so a restart, `uvicorn --reload` included, logs everyone out. Set it when running
   several server processes, and change it with every new database: user ids restart from 1, so an
   old token would log in as someone else.
-- Passwords are hashed with Argon2, through `pwdlib`.
+- Passwords are normalised to Unicode NFC, then hashed with Argon2, through `pwdlib`.
 - Failed logins are counted in memory, separately in each server process.
 - ChromaDB runs embedded in the app, no separate server.
 - Discogs data is imported locally with a script and committed as JSON (see

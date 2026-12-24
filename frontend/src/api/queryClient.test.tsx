@@ -1,6 +1,6 @@
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "./client";
 import { createQueryClient, shouldRetryQuery } from "./queryClient";
@@ -19,6 +19,11 @@ function renderQuery(queryFn: () => Promise<string>) {
 }
 
 describe("createQueryClient", () => {
+  // The online state is shared by every test of the file.
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   it("lets a component show the data of a query", async () => {
     renderQuery(() => Promise.resolve("Kind of Blue"));
 
@@ -32,6 +37,14 @@ describe("createQueryClient", () => {
 
     expect(await screen.findByText("Query failed")).toBeInTheDocument();
     expect(queryFn).toHaveBeenCalledOnce();
+  });
+
+  it("runs a query when the browser is offline", async () => {
+    onlineManager.setOnline(false);
+
+    renderQuery(() => Promise.resolve("Kind of Blue"));
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
   });
 });
 

@@ -31,7 +31,9 @@
   several server processes, and change it with every new database: user ids restart from 1, so an
   old token would log in as someone else.
 - Passwords are normalised to Unicode NFC, then hashed with Argon2, through `pwdlib`.
-- Failed logins are counted in memory, separately in each server process.
+- Failed logins are counted in memory, separately in each server process. The count is per user, not
+  per client, so anyone who knows a username can lock its owner out of logging in by repeating wrong
+  passwords. We accept this for this project.
 - ChromaDB runs embedded in the app, no separate server.
 - Discogs data is imported locally with a script and committed as JSON (see
   [Seed data](../../docs/seed-data.md)); the app loads it into SQLite at startup. The Discogs token

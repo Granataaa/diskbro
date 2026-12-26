@@ -1,3 +1,4 @@
+import compat from "eslint-plugin-compat";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -16,6 +17,20 @@ export default defineConfig([
       "simple-import-sort/imports": "error",
       "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": true }],
       "no-warning-comments": ["error", { terms: ["prettier-ignore"], location: "start" }],
+    },
+  },
+  {
+    // Browser code must only use Web APIs that every browser in `browserslist` (package.json) has.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    extends: [compat.configs["flat/recommended"]],
+    rules: {
+      // eslint-plugin-compat cannot see static methods: ban those the browsers above lack.
+      "no-restricted-properties": [
+        "error",
+        { object: "URL", property: "parse", message: "Use new URL() in try/catch." },
+        { object: "URL", property: "canParse", message: "Use new URL() in try/catch." },
+      ],
     },
   },
 ]);

@@ -31,8 +31,15 @@ export function pathOf({ pathname, search, hash }: Path): string {
 /** React Router would open an outside address, and "//evil.example" is one despite its "/". */
 function isPageOfThisSite(from: unknown): from is string {
   return (
-    typeof from === "string" &&
-    from.startsWith("/") &&
-    URL.parse(from, window.location.origin)?.origin === window.location.origin
+    typeof from === "string" && from.startsWith("/") && originOf(from) === window.location.origin
   );
+}
+
+/** Not the static `parse` of `URL`: Safari has it only from version 18. */
+function originOf(address: string): string | null {
+  try {
+    return new URL(address, window.location.origin).origin;
+  } catch {
+    return null;
+  }
 }

@@ -5,11 +5,11 @@ import { logIn, register } from "../api/auth";
 import { type LoginState, readLoginState } from "../auth/loginState";
 import { checkPassword, checkUsername, PASSWORD_RULE, USERNAME_RULE } from "../auth/rules";
 import { startSession } from "../auth/session";
-import { useSubmit } from "../auth/useSubmit";
 import { AuthForm } from "../components/AuthForm";
 import { AuthLink } from "../components/AuthLink";
 import { ShowPasswordButton } from "../components/ShowPasswordButton";
 import { TextField } from "../components/TextField";
+import { useSubmit } from "../hooks/useSubmit";
 
 const ERROR_TEXTS = { 409: "This username is already taken" };
 

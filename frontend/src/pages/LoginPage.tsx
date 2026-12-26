@@ -4,11 +4,11 @@ import { useLocation } from "react-router";
 import { logIn } from "../api/auth";
 import { readLoginState } from "../auth/loginState";
 import { startSession } from "../auth/session";
-import { useSubmit } from "../auth/useSubmit";
 import { AuthForm } from "../components/AuthForm";
 import { AuthLink } from "../components/AuthLink";
 import { ShowPasswordButton } from "../components/ShowPasswordButton";
 import { TextField } from "../components/TextField";
+import { useSubmit } from "../hooks/useSubmit";
 
 const NOTICES = {
   expired: "Your session has expired, please log in again",

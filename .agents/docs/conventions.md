@@ -4,6 +4,11 @@
 
 - When a change makes a doc statement false or incomplete, fix it in the same PR.
 
+## Code
+
+- A rule duplicated in the backend and the frontend (e.g. an input rule) names the other copy in a
+  comment on both sides and says to change them together.
+
 ## Python code
 
 - Every module and every non-test function has a docstring, one line when it fits.
@@ -36,7 +41,10 @@
   `useIsLoggedIn` and `useCurrentUser`.
 - Query keys of the logged-in user's own data start with `["users", "me"]`: `App.tsx` drops them at
   logout.
-- Forms send with `useSubmit`, not with TanStack Query's `useMutation`.
+- Forms send with `useSubmit` (`frontend/src/hooks/useSubmit.ts`), not with TanStack Query's
+  `useMutation`.
+- Code meant for more than one feature goes in a shared folder (`src/hooks/`, `src/components/`),
+  never in a feature folder such as `src/auth/`.
 - Add a doc comment only when the name and types don't say enough.
 - Tests sit beside the file they test and never call a real server.
 - Test names are plain sentences, e.g. `returns undefined for a 204`.

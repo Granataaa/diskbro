@@ -12,8 +12,8 @@ install it and the prefix-free form.
 - `.agents/docs/` — agent-facing docs, each linked from `AGENTS.md` with a "read when…" hook.
   Add a doc only when it has content; link it the same way (plain markdown link, never an
   `@path` import, which would load it in every session).
-- `.agents/skills/<name>/` — shared skills, one folder each; none yet, so the folder and its
-  `.claude/skills` link appear with the first one (see below).
+- `.agents/skills/<name>/` — shared skills, one folder each, linked from `.claude/skills/` (see
+  below).
 - `.agents/plans/` — task planning files, gitignored.
 
 ## Adding a skill

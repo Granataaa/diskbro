@@ -32,6 +32,11 @@
 
 - All API calls go through `apiRequest` in `frontend/src/api/client.ts`.
 - Pages load data with TanStack Query.
+- A page that requires a login goes inside `RequireLogin` in `App.tsx`. The login state comes from
+  `useIsLoggedIn` and `useCurrentUser`.
+- Query keys of the logged-in user's own data start with `["users", "me"]`: `App.tsx` drops them at
+  logout.
+- Forms send with `useSubmit`, not with TanStack Query's `useMutation`.
 - Add a doc comment only when the name and types don't say enough.
 - Tests sit beside the file they test and never call a real server.
 - Test names are plain sentences, e.g. `returns undefined for a 204`.

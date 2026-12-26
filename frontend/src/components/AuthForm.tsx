@@ -51,11 +51,12 @@ export function AuthForm({
             {errorText(error, errorTexts)}
           </p>
         )}
-        {/* While it is disabled, the Enter key does not send the form either. */}
+        {/* Not `disabled`, which would take the keyboard focus away from the button. `useSubmit`
+            ignores a second submit, also from the Enter key. */}
         <button
           type="submit"
-          disabled={isSending}
-          className="w-full rounded bg-indigo-700 px-4 py-2 font-bold text-white hover:bg-indigo-800 disabled:opacity-60"
+          aria-disabled={isSending}
+          className="w-full rounded bg-indigo-700 px-4 py-2 font-bold text-white hover:bg-indigo-800 aria-disabled:opacity-60"
         >
           {title}
         </button>

@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 
 /**
- * Send a form with `action`, once at a time: disable the submit button while `isSending`.
+ * Send a form with `action`, once at a time: a `submit` while `isSending` does nothing. Show it on
+ * the submit button with `aria-disabled`, because `disabled` takes the keyboard focus away.
  *
  * Not TanStack Query's `useMutation`: it reports that it is sending a moment later, so two quick
  * clicks would both send the form, and it waits instead of failing when the browser is offline.

@@ -34,6 +34,15 @@ describe("token", () => {
     expect(localStorage.getItem("diskbro.token")).toBeNull();
   });
 
+  it("is null when the browser blocks the storage", () => {
+    startSession("alice-token");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Access is denied for this document", "SecurityError");
+    });
+
+    expect(getToken()).toBeNull();
+  });
+
   it("follows a change made by another tab", () => {
     startSession("alice-token");
 
@@ -51,6 +60,16 @@ describe("expired session", () => {
 
     expect(getToken()).toBeNull();
     expect(hasExpired()).toBe(true);
+  });
+
+  it("is remembered before the token is removed, which is what the other tabs react to", () => {
+    startSession("alice-token");
+    const seen: boolean[] = [];
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementationOnce(() => seen.push(hasExpired()));
+
+    expireSession("alice-token");
+
+    expect(seen).toEqual([true]);
   });
 
   it("leaves a newer session as it is when an old token is refused", () => {
@@ -87,14 +106,16 @@ describe("expired session", () => {
     expect(hasExpired()).toBe(false);
   });
 
-  it("is forgotten after a login in another tab", () => {
-    const unsubscribe = subscribeToSession(() => undefined);
+  it("is known in another tab, and forgotten after a login there", async () => {
+    // A second copy of the module shares only `localStorage` with the first, as another tab does.
+    vi.resetModules();
+    const otherTab = await import("./session");
     startSession("alice-token");
+
     expireSession("alice-token");
+    expect(otherTab.hasExpired()).toBe(true);
 
-    changeStorageInAnotherTab("diskbro.token", "bob-token");
-    unsubscribe();
-
+    otherTab.startSession("bob-token");
     expect(hasExpired()).toBe(false);
   });
 });

@@ -64,7 +64,9 @@ describe("login", () => {
     await fillIn(renderLoginPage());
 
     fireEvent.click(submitButton());
-    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAttribute("aria-disabled", "true");
+    // A browser takes the keyboard focus away from a button that is `disabled`; jsdom does not.
+    expect(submitButton()).toBeEnabled();
     fireEvent.click(submitButton());
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -90,7 +92,7 @@ describe("login", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
     expect(screen.getByLabelText("Password")).toHaveValue("Bluetrain!");
-    expect(submitButton()).toBeEnabled();
+    expect(submitButton()).toHaveAttribute("aria-disabled", "false");
     expect(getToken()).toBeNull();
   });
 });

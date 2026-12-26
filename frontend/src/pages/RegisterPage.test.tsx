@@ -89,7 +89,7 @@ describe("registration", () => {
     await fillIn(renderRegisterPage());
 
     fireEvent.click(submitButton());
-    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(submitButton());
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("registration", () => {
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
     expect(screen.getByLabelText("Password")).toHaveValue("Bluetrain!");
     expect(screen.getByLabelText("Confirm password")).toHaveValue("Bluetrain!");
-    expect(submitButton()).toBeEnabled();
+    expect(submitButton()).toHaveAttribute("aria-disabled", "false");
   });
 
   it.each([

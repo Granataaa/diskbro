@@ -7,7 +7,7 @@ function SendButton({ action }: { action: () => Promise<void> }) {
   const { isSending, error, submit } = useSubmit(action);
   return (
     <>
-      <button type="button" disabled={isSending} onClick={submit}>
+      <button type="button" aria-disabled={isSending} onClick={submit}>
         Send
       </button>
       {error instanceof Error && <p>{error.message}</p>}
@@ -24,16 +24,16 @@ it("sends once when the button is clicked twice in the same tick", async () => {
   const action = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
   render(<SendButton action={action} />);
 
-  // In one `act`, because each `fireEvent.click` would disable the button before the next one.
+  // In one `act`, because `fireEvent.click` would render the page before the next click.
   act(() => {
     sendButton().click();
     sendButton().click();
   });
 
   expect(action).toHaveBeenCalledOnce();
-  expect(sendButton()).toBeDisabled();
+  expect(sendButton()).toHaveAttribute("aria-disabled", "true");
   finish();
-  await vi.waitFor(() => expect(sendButton()).toBeEnabled());
+  await vi.waitFor(() => expect(sendButton()).toHaveAttribute("aria-disabled", "false"));
 });
 
 it("can send again after an error, which is then forgotten", async () => {
@@ -45,10 +45,10 @@ it("can send again after an error, which is then forgotten", async () => {
 
   fireEvent.click(sendButton());
   expect(await screen.findByText("No answer")).toBeInTheDocument();
-  expect(sendButton()).toBeEnabled();
+  expect(sendButton()).toHaveAttribute("aria-disabled", "false");
 
   fireEvent.click(sendButton());
   expect(screen.queryByText("No answer")).not.toBeInTheDocument();
-  await vi.waitFor(() => expect(sendButton()).toBeEnabled());
+  await vi.waitFor(() => expect(sendButton()).toHaveAttribute("aria-disabled", "false"));
   expect(action).toHaveBeenCalledTimes(2);
 });

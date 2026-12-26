@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { BrowserRouter, MemoryRouter } from "react-router";
+import { BrowserRouter, MemoryRouter, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -56,6 +56,26 @@ function renderApp(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
+    </MemoryRouter>,
+  );
+}
+
+/** Stands for the "Back" button of the browser. */
+function BackButton() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+/** The user opened `paths` one after the other, and is now on the last one. */
+function renderAppWithBackButton(paths: string[]) {
+  render(
+    <MemoryRouter initialEntries={paths}>
+      <App />
+      <BackButton />
     </MemoryRouter>,
   );
 }
@@ -298,6 +318,74 @@ describe("registration", () => {
   });
 });
 
+it("asks for a login on /profile when the browser blocks the storage", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("Access is denied for this document", "SecurityError");
+  });
+
+  renderApp("/profile");
+
+  expect(await findPage("Log in")).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+describe("the Back button", () => {
+  it("after a login skips the login page that opened instead of /profile", async () => {
+    stubApi();
+    const user = userEvent.setup();
+    renderAppWithBackButton(["/", "/profile"]);
+    await sendLoginForm(user);
+    expect(await findPage("Profile")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await findPage("Catalogue")).toBeInTheDocument();
+  });
+
+  it("after a registration skips the login and registration pages", async () => {
+    stubApi();
+    const user = userEvent.setup();
+    renderAppWithBackButton(["/", "/rankings"]);
+    await user.click(header().getByRole("link", { name: "Log in" }));
+    await user.click(header().getByRole("link", { name: "Register" }));
+    await sendRegistrationForm(user);
+    expect(await findPage("Rankings")).toBeInTheDocument();
+
+    // The visit of /rankings before the login.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await findPage("Rankings")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await findPage("Catalogue")).toBeInTheDocument();
+  });
+
+  it("skips the registration page when only the automatic login failed", async () => {
+    stubApi({ "/api/auth/login": failWith(500) });
+    const user = userEvent.setup();
+    renderAppWithBackButton(["/", "/register"]);
+    await sendRegistrationForm(user);
+    expect(await findPage("Log in")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await findPage("Catalogue")).toBeInTheDocument();
+  });
+
+  it("skips /profile after a logout in another tab", async () => {
+    stubApi();
+    startSession("alice-token");
+    renderAppWithBackButton(["/rankings", "/profile"]);
+    expect(await findPage("Profile")).toBeInTheDocument();
+    changeTokenInAnotherTab(null);
+    expect(await findPage("Catalogue")).toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await findPage("Rankings")).toBeInTheDocument();
+  });
+});
+
 describe("logout", () => {
   afterEach(() => {
     window.history.replaceState(null, "", "/");
@@ -328,6 +416,16 @@ describe("logout", () => {
     expect(await findPage("Catalogue")).toBeInTheDocument();
     expect(headerLinkNames()).toEqual(["diskbro", "Catalogue", "Rankings", "Log in", "Register"]);
     expect(localStorage.getItem("diskbro.token")).toBeNull();
+  });
+
+  it("on a public page opens the catalogue too", async () => {
+    stubApi();
+    startSession("alice-token");
+    renderApp("/rankings");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
+
+    expect(await findPage("Catalogue")).toBeInTheDocument();
   });
 
   it("sends no request", async () => {
@@ -437,6 +535,32 @@ describe("another tab", () => {
 
     changeTokenInAnotherTab(null);
     expect(headerLinkNames()).toEqual(["diskbro", "Catalogue", "Rankings", "Log in", "Register"]);
+  });
+
+  it("opens the login page here when it finds that the session expired", async () => {
+    stubApi();
+    startSession("alice-token");
+    renderApp("/profile");
+    expect(await findPage("Profile")).toBeInTheDocument();
+
+    localStorage.setItem("diskbro.expired", "true");
+    changeTokenInAnotherTab(null);
+
+    expect(await findPage("Log in")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(EXPIRED);
+    await sendLoginForm(userEvent.setup());
+    expect(await findPage("Profile")).toBeInTheDocument();
+  });
+
+  it("opens the catalogue here when it logs out", async () => {
+    stubApi();
+    startSession("alice-token");
+    renderApp("/profile");
+    expect(await findPage("Profile")).toBeInTheDocument();
+
+    changeTokenInAnotherTab(null);
+
+    expect(await findPage("Catalogue")).toBeInTheDocument();
   });
 
   it("changes the user of this one", async () => {

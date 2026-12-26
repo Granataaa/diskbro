@@ -490,6 +490,20 @@ describe("refused token", () => {
     expect(getToken()).toBeNull();
   });
 
+  it("on the catalogue does not show the expired message on a later visit to /profile", async () => {
+    stubApi({ "/api/users/me": failWith(401) });
+    startSession("alice-token");
+
+    const { unmount } = renderApp("/");
+    expect(await header().findByRole("link", { name: "Log in" })).toBeInTheDocument();
+    unmount();
+
+    renderApp("/profile");
+
+    expect(await findPage("Log in")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("does not stop a page that is still loading", async () => {
     let answerAlbum = () => {};
     stubApi({

@@ -18,6 +18,7 @@ export function RequireLogin() {
   if (wasLoggedIn && !hasExpired()) return <Navigate to="/" replace />;
 
   const state: LoginState = { from: pathOf(location) };
-  if (hasExpired()) state.notice = "expired";
+  // A user who was logged in here and did not log out just saw their session expire.
+  if (wasLoggedIn) state.notice = "expired";
   return <Navigate to="/login" replace state={state} />;
 }

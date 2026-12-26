@@ -62,6 +62,16 @@ describe("expired session", () => {
     expect(hasExpired()).toBe(true);
   });
 
+  it("is false when the browser blocks the storage", () => {
+    startSession("alice-token");
+    expireSession("alice-token");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Access is denied for this document", "SecurityError");
+    });
+
+    expect(hasExpired()).toBe(false);
+  });
+
   it("is remembered before the token is removed, which is what the other tabs react to", () => {
     startSession("alice-token");
     const seen: boolean[] = [];

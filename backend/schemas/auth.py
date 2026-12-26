@@ -6,6 +6,9 @@ from unicodedata import category
 from pydantic import AfterValidator, BaseModel, Field
 from pydantic_core import PydanticCustomError
 
+# The registration rules (username and password, in RegisterRequest and check_password_characters)
+# are mirrored in frontend/src/auth/rules.ts: change them together.
+
 
 def _is_special(character: str) -> bool:
     """Tell whether a character is not a letter, an accent, a space or a digit."""

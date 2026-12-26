@@ -1,4 +1,9 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
+
+import { endSession } from "../auth/session";
+import { useCurrentUser } from "../auth/useCurrentUser";
+import { useIsLoggedIn } from "../auth/useIsLoggedIn";
+import { AuthLink } from "./AuthLink";
 
 const COLUMN = "mx-auto max-w-5xl px-4";
 // NavLink sets aria-current="page" on the link of the current page.
@@ -21,6 +26,7 @@ export function Layout() {
             <NavLink to="/rankings" className={NAV_LINK}>
               Rankings
             </NavLink>
+            <SessionLinks />
           </nav>
         </div>
       </header>
@@ -28,5 +34,39 @@ export function Layout() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+function SessionLinks() {
+  const isLoggedIn = useIsLoggedIn();
+  const { data: user } = useCurrentUser();
+  const navigate = useNavigate();
+
+  function logOut() {
+    endSession();
+    void navigate("/");
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <>
+        <AuthLink to="/login" className={NAV_LINK}>
+          Log in
+        </AuthLink>
+        <AuthLink to="/register" className={NAV_LINK}>
+          Register
+        </AuthLink>
+      </>
+    );
+  }
+  return (
+    <>
+      <NavLink to="/profile" className={NAV_LINK}>
+        {user?.username ?? "Profile"}
+      </NavLink>
+      <button type="button" onClick={logOut} className="text-indigo-700 hover:underline">
+        Log out
+      </button>
+    </>
   );
 }

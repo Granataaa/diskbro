@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { getToken, hasExpired, startSession } from "../auth/session";
 import { ApiError, apiRequest, type ApiRequestOptions, NetworkError } from "./client";
 
 function stubFetch(response: Response) {
@@ -137,5 +138,85 @@ describe("responses", () => {
     expect(error).toBeInstanceOf(NetworkError);
     expect(error).not.toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ cause });
+  });
+});
+
+describe("session", () => {
+  function unauthorized() {
+    return Response.json({ detail: "Not authenticated" }, { status: 401 });
+  }
+
+  it("sends the token when there is one", async () => {
+    startSession("alice-token");
+    const fetchMock = stubFetch(Response.json({}));
+
+    await apiRequest("/users/me");
+
+    expect(sentRequest(fetchMock).headers.get("Authorization")).toBe("Bearer alice-token");
+  });
+
+  it("sends no Authorization header without a token", async () => {
+    const fetchMock = stubFetch(Response.json({}));
+
+    await apiRequest("/albums");
+
+    expect(sentRequest(fetchMock).headers.has("Authorization")).toBe(false);
+  });
+
+  it("expires after a 401 to a request with the token", async () => {
+    startSession("alice-token");
+    stubFetch(unauthorized());
+
+    const error = await requestError("/users/me");
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, detail: "Not authenticated" });
+    expect(getToken()).toBeNull();
+    expect(hasExpired()).toBe(true);
+  });
+
+  it("does not expire after a 401 to a request without a token", async () => {
+    stubFetch(unauthorized());
+
+    const error = await requestError("/auth/login");
+
+    expect(error).toMatchObject({ status: 401 });
+    expect(hasExpired()).toBe(false);
+  });
+
+  it("is not ended by a late 401 to the token of an older session", async () => {
+    startSession("alice-token");
+    vi.stubGlobal("fetch", () => {
+      // Bob logs in while Alice's request waits for its answer.
+      startSession("bob-token");
+      return Promise.resolve(unauthorized());
+    });
+
+    const error = await requestError("/users/me");
+
+    expect(error).toMatchObject({ status: 401 });
+    expect(getToken()).toBe("bob-token");
+    expect(hasExpired()).toBe(false);
+  });
+
+  it("stays after a 500", async () => {
+    startSession("alice-token");
+    stubFetch(new Response("Internal Server Error", { status: 500 }));
+
+    await requestError("/users/me");
+
+    expect(getToken()).toBe("alice-token");
+    expect(hasExpired()).toBe(false);
+  });
+
+  it("stays when the server is unreachable", async () => {
+    startSession("alice-token");
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new TypeError()));
+
+    const error = await requestError("/users/me");
+
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(getToken()).toBe("alice-token");
+    expect(hasExpired()).toBe(false);
   });
 });

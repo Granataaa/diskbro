@@ -1,3 +1,5 @@
+import { expireSession, getToken } from "../auth/session";
+
 export type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Record<string, string | number | boolean | null | undefined>;
@@ -26,7 +28,10 @@ export class NetworkError extends Error {
   }
 }
 
-/** Send a request to `/api` + `path`. For endpoints that answer 204, use `apiRequest<void>`. */
+/**
+ * Send a request to `/api` + `path`, with the token of the session if there is one. A 401 to that
+ * token ends the session. For endpoints that answer 204, use `apiRequest<void>`.
+ */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { method = "GET", query = {}, body } = options;
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -35,8 +40,15 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
+  const token = getToken();
+  if (token !== null) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   const response = await send(buildUrl(path, query), init);
+  if (response.status === 401 && token !== null) {
+    expireSession(token);
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await readDetail(response));
   }

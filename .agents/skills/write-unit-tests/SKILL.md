@@ -1,0 +1,57 @@
+---
+name: write-unit-tests
+description: Unit test guidelines for the pytest and Vitest suites, covering Arrange-Act-Assert, parametrization, mocks and spies. Load whenever creating, editing or reviewing unit tests, or when coverage falls below 90%.
+---
+
+# Write unit tests
+
+Test names, `# Arrange` comments and shared fixtures are in
+[`.agents/docs/conventions.md`](../../docs/conventions.md): read it first.
+
+## Choose the cases
+
+- Test what the caller sees (return value, response, saved row, page text), never private helpers.
+- Take expected values from the issue or the API contract and write them out; never compute them
+  with the logic under test.
+- Cover both sides of every limit, empty and null values, and each error.
+- Coverage is a floor: never add a test only to run lines.
+
+## Arrange-Act-Assert
+
+- One Act per test; a second behaviour is a second test. Several calls are one Act only when their
+  sequence is the behaviour, e.g. the 11th login attempt is refused.
+- Arrange sets by name every value that the Assert relies on, and nothing irrelevant.
+- `pytest.raises` goes in Act, the checks on the caught error in Assert.
+- No `if` around an assertion.
+- Frontend tests separate the three parts with blank lines, without comments.
+
+## Parametrize
+
+Use `@pytest.mark.parametrize` or `it.each` when only the data changes between cases.
+
+- Write separate tests when the Act or the Assert differs: accepted and rejected values are two
+  tests.
+- Each case must be able to catch a bug that the others miss.
+- Add `ids` when a value does not explain itself, e.g. `"B!" + "a" * 62` → `64 characters`.
+
+## Real code, mock or spy
+
+| Use | When |
+|---|---|
+| Real code (default) | Our own code and the database, through the shared fixtures |
+| Mock (`mocker.patch`, `vi.fn`) | Network, clock, sleep, randomness, or a failure that is hard to cause |
+| Spy (`mocker.spy`, `vi.spyOn`) | The real code must run, and the requirement is the call itself, which the result does not show, e.g. a second read comes from the cache |
+
+- Patch the name where it is used, not where it is defined:
+  `backend.services.auth.hash_password`, not `backend.services.passwords.hash_password`.
+- Assert on calls only when the call is the behaviour, e.g. the request sent to Discogs; otherwise
+  assert on the result.
+- In the frontend replace `fetch` with `vi.stubGlobal`, never `apiRequest`. Vitest restores stubs
+  and spies after each test.
+- Frontend clock: `vi.useFakeTimers({ shouldAdvanceTime: true })`, or the `findBy…` queries never
+  end. Vitest does not restore it: call `vi.useRealTimers()` in `afterEach`.
+
+## Done when
+
+- Each new test was seen to fail with the behaviour broken in the code, and the code was restored.
+- The test, lint, format and type checks in `AGENTS.md` pass for each side touched.

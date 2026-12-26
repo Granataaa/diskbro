@@ -15,10 +15,13 @@
 - Settings are environment variables prefixed `DISKBRO_`, declared in `backend/config.py`.
 - A route that requires a login declares `user: CurrentUserDep`, from `backend/api/dependencies.py`.
 
+## Tests
+
+- How to choose the cases, parametrize, and use mocks and spies, in both the backend and the
+  frontend tests: the [`write-unit-tests`](../skills/write-unit-tests/SKILL.md) skill.
+
 ## Python tests
 
-- How to choose the cases, parametrize, and use mocks and spies, frontend included: the
-  [`write-unit-tests`](../skills/write-unit-tests/SKILL.md) skill.
 - Name tests `test_<subject>_<expected result>[_when_<condition>]`, e.g.
   `test_health_reports_ok_when_database_is_reachable`.
 - Split each test body with `# Arrange`, `# Act`, `# Assert` comments (omit an empty section).

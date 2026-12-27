@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from pytest_mock import MockerFixture
-from sqlalchemy import select
+from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -159,6 +159,21 @@ def test_startup_fails_and_saves_no_album_when_seed_file_is_missing(
 
     # Assert
     assert read_albums(session_factory) == []
+
+
+def test_startup_closes_database_connections_when_it_fails(
+    seed_settings: Settings, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange
+    mocker.patch("backend.main.SEED_FILE", tmp_path / "missing.json")
+    dispose = mocker.spy(Engine, "dispose")
+
+    # Act
+    with pytest.raises(FileNotFoundError), TestClient(create_app(seed_settings)):
+        pass
+
+    # Assert
+    dispose.assert_called_once()
 
 
 def test_startup_fails_and_saves_no_album_when_a_seed_album_lacks_a_field(

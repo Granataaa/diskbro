@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./diskbro.db"
     frontend_dir: Path = Path("frontend/dist")
+    # Loads the seed file at startup when the database has no albums, see docs/seed-data.md.
+    load_seed_data: bool = True
     # Signs the access tokens. When empty, a random key is made at each start, so a restart logs
     # everyone out.
     secret_key: SecretStr = SecretStr("")

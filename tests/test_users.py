@@ -182,6 +182,7 @@ def test_token_of_another_app_is_accepted_only_when_both_have_the_same_key(
     settings = Settings(
         database_url=database_url,
         frontend_dir=tmp_path / "no-build",
+        load_seed_data=False,
         secret_key=SecretStr(secret_key),
     )
 

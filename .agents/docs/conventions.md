@@ -26,8 +26,9 @@
   `test_health_reports_ok_when_database_is_reachable`.
 - Split each test body with `# Arrange`, `# Act`, `# Assert` comments (omit an empty section).
 - HTTP tests use the `client` fixture from `tests/conftest.py`: an app on a temporary SQLite
-  database, never the real `diskbro.db`. It has no frontend build: tests that need one go in
-  `tests/test_frontend.py`, which has its own fixtures.
+  database, never the real `diskbro.db`. Its catalogue starts empty, because it does not load the
+  seed data. It has no frontend build: tests that need one go in `tests/test_frontend.py`, which
+  has its own fixtures.
 - Tests that need data use the shared fixtures in `tests/conftest.py`: `session_factory` to open
   database sessions, and `create_album` to save fake albums, with any field given by name, e.g.
   `create_album(year=1959)`. `create_user` does the same for users, whose password is the

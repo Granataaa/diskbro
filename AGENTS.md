@@ -52,7 +52,7 @@ format and type checks, and build: CI runs the same on every pull request.
 - [API contract](docs/api-contract.md) — read before adding or changing an endpoint, or the
   frontend code that calls one.
 - [Seed data](docs/seed-data.md) — read before running the Discogs import, changing the album list,
-  or reading the seed file.
+  reading the seed file, resetting the local database, or starting several server processes.
 - [Onboarding](.agents/docs/onboarding.md) — read when adding a doc, skill or rule.
 
 ## Plans

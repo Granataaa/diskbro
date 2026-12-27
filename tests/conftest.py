@@ -29,8 +29,15 @@ def database_url(tmp_path: Path) -> str:
 
 @pytest.fixture
 def client(database_url: str, tmp_path: Path) -> Iterator[TestClient]:
-    """HTTP client of an app on the temporary database, without a frontend build."""
-    app = create_app(Settings(database_url=database_url, frontend_dir=tmp_path / "no-build"))
+    """HTTP client of an app on the temporary database, without a frontend build.
+
+    The catalogue starts empty: the app does not load the seed data.
+    """
+    app = create_app(
+        Settings(
+            database_url=database_url, frontend_dir=tmp_path / "no-build", load_seed_data=False
+        )
+    )
     with TestClient(app) as test_client:
         yield test_client
 

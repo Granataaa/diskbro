@@ -1,7 +1,7 @@
 # Seed data
 
 The seed data is the starting catalogue of diskbro: 100 albums imported from Discogs and committed in the repo.
-A script, run by hand, reads them from Discogs. The app never does.
+A script, run by hand, reads them from Discogs. The app never does: it reads only the seed file, to [load it into the database](#loading-into-the-database).
 
 Two Discogs words: a **master** groups every edition of one album, and a **release** is one edition.
 Everything here uses release ids.
@@ -74,6 +74,26 @@ Example, with a shortened `cover_url`:
 }
 ```
 
+## Loading into the database
+
+At startup, when the database has no albums, the app saves every album of the seed file.
+Only albums count: a database with users and no albums is loaded, while a single album, even one added by a user, is enough to skip the loading.
+
+The loading is all or nothing. When the file is missing or invalid, or saving fails, no album is saved and the app does not start. The next start tries again.
+A database that already has albums does not need the file: the app does not read it.
+
+**To load a changed seed file**: later changes to the file do not reach a database that already has albums. To reload a local database:
+
+1. Stop the app.
+2. Delete `diskbro.db`. This also deletes its users.
+3. If `DISKBRO_SECRET_KEY` is set, change it. User ids restart from 1, so an old token would log in as someone else (see [Architecture](../.agents/docs/architecture.md)).
+4. Start the app.
+
+**To start without the seed**: set `DISKBRO_LOAD_SEED_DATA=false` in the environment or in `.env`.
+
+**With several server processes** on a database with no albums, new or not, processes that start together can fail, because they all try to create the same tables or save the same albums. Start one first, and the others once it is running.
+`uvicorn --workers` starts them all together: start the app once without that option, stop it, then start it with `--workers`.
+
 ## How the script converts Discogs data
 
 - **All texts**: spaces at the start and at the end are removed. A text with only spaces counts as empty.
@@ -93,7 +113,7 @@ Example, with a shortened `cover_url`:
 ## Covers
 
 Discogs signs the cover addresses, and they open without a token.
-We do not know if they expire. If they do, a new run of the script gives new ones.
+We do not know if they expire. If they do, a new run of the script gives new ones. A database that already has albums must then be [reloaded](#loading-into-the-database) too, which deletes its users.
 Pages that show a cover should have a fallback image for when it does not load.
 
 ## Run the script
@@ -135,3 +155,5 @@ If the test finds a different artist or title, compare the list with the seed fi
 - If it is the right album with its name written differently, correct the name in the list.
 
 Each genre needs at least 5 albums. Before you replace an album, check that its genres still have enough.
+
+A local database that already has albums does not show the change until you [reload it](#loading-into-the-database).

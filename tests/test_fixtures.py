@@ -1,13 +1,27 @@
-"""Tests of the shared fixtures that create fake data."""
+"""Tests of the shared fixtures: the app of the client and the fake data."""
 
 from collections.abc import Callable
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pwdlib import PasswordHash
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.models import Album, Track, User
+
+
+def test_client_app_starts_with_no_albums(client: TestClient) -> None:
+    # Arrange
+    assert isinstance(client.app, FastAPI)
+    app_session_factory: sessionmaker[Session] = client.app.state.session_factory
+
+    # Act
+    with app_session_factory() as session:
+        albums = session.scalars(select(Album)).all()
+
+    # Assert
+    assert albums == []
 
 
 def test_create_album_saves_album_when_called_without_arguments(

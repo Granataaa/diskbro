@@ -29,7 +29,8 @@
 - `DISKBRO_SECRET_KEY` (optional, at least 32 bytes) signs the tokens. Without it each start makes a
   random key, so a restart, `uvicorn --reload` included, logs everyone out. Set it when running
   several server processes, and change it with every new database: user ids restart from 1, so an
-  old token would log in as someone else.
+  old token would log in as someone else. On a database with no albums, several processes must not
+  start together: see [Seed data](../../docs/seed-data.md#loading-into-the-database).
 - Passwords are normalised to Unicode NFC, then hashed with Argon2, through `pwdlib`.
 - Failed logins are counted in memory, separately in each server process. The count is per user, not
   per client, so anyone who knows a username can lock its owner out of logging in by repeating wrong

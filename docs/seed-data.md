@@ -113,7 +113,7 @@ A database that already has albums does not need the file: the app does not read
 ## Covers
 
 Discogs signs the cover addresses, and they open without a token.
-We do not know if they expire. If they do, a new run of the script gives new ones.
+We do not know if they expire. If they do, a new run of the script gives new ones. A database that already has albums must then be [reloaded](#loading-into-the-database) too, which deletes its users.
 Pages that show a cover should have a fallback image for when it does not load.
 
 ## Run the script

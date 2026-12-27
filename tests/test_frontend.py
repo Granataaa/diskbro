@@ -47,7 +47,7 @@ def build_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def settings(database_url: str, build_dir: Path) -> Settings:
     """Settings of an app on the temporary database and the fake build."""
-    return Settings(database_url=database_url, frontend_dir=build_dir)
+    return Settings(database_url=database_url, frontend_dir=build_dir, load_seed_data=False)
 
 
 @pytest.fixture

@@ -19,6 +19,29 @@ def test_database_url_is_read_from_environment(monkeypatch: pytest.MonkeyPatch) 
     assert settings.database_url == "sqlite:///./other.db"
 
 
+def test_load_seed_data_is_read_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    monkeypatch.setenv("DISKBRO_LOAD_SEED_DATA", "false")
+
+    # Act
+    settings = Settings()
+
+    # Assert
+    assert settings.load_seed_data is False
+
+
+def test_load_seed_data_is_on_when_not_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    monkeypatch.delenv("DISKBRO_LOAD_SEED_DATA", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    # Act
+    settings = Settings()
+
+    # Assert
+    assert settings.load_seed_data is True
+
+
 @pytest.mark.parametrize("unknown_key", ["DISCOGS_TOKEN", "DISKBRO_DISCOGS_TOKEN"])
 def test_unknown_keys_in_env_file_are_ignored(
     unknown_key: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

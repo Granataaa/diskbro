@@ -36,5 +36,6 @@
   passwords. We accept this for this project.
 - ChromaDB runs embedded in the app, no separate server.
 - Discogs data is imported locally with a script and committed as JSON (see
-  [Seed data](../../docs/seed-data.md)); the app loads it into SQLite at startup. The Discogs token
-  stays in `.env` as `DISKBRO_DISCOGS_TOKEN`, never in code or CI.
+  [Seed data](../../docs/seed-data.md)); the app loads it into SQLite at startup when the
+  database has no albums. The Discogs token stays in `.env` as `DISKBRO_DISCOGS_TOKEN`, never in
+  code or CI.

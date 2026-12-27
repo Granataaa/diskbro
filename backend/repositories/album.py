@@ -1,9 +1,10 @@
 """Queries on the albums."""
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from backend.models import Album
+from backend.text import search_key
 
 
 def get_album(session: Session, album_id: int) -> Album | None:
@@ -13,6 +14,77 @@ def get_album(session: Session, album_id: int) -> Album | None:
     except OverflowError:
         # SQLite cannot store an integer this large, so no album has this id.
         return None
+
+
+def find_albums(
+    session: Session,
+    *,
+    q: str,
+    genre: str | None,
+    year: int | None,
+    label: str | None,
+    page: int,
+    page_size: int,
+) -> tuple[list[Album], int]:
+    """Return one page of the albums that match every filter, and how many match in total.
+
+    `q` is a part of the title or of the artist, without looking at capitals and accents.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if q:
+        # Not LIKE: "%" and "_" would match any text, and a very long text would raise an error.
+        key = search_key(q)
+        conditions.append(
+            or_(
+                func.instr(func.search_key(Album.title), key) > 0,
+                func.instr(func.search_key(Album.artist), key) > 0,
+            )
+        )
+    if genre is not None:
+        conditions.append(Album.has_genre(genre))
+    if year is not None:
+        conditions.append(Album.year == year)
+    if label is not None:
+        conditions.append(Album.label == label)
+
+    try:
+        total = session.scalars(select(func.count()).select_from(Album).where(*conditions)).one()
+    except OverflowError:
+        # SQLite cannot store a year this large, so no album has it.
+        return [], 0
+    offset = (page - 1) * page_size
+    if offset >= total:
+        # Also the way out for an offset too large for SQLite.
+        return [], total
+    albums = session.scalars(
+        select(Album)
+        .where(*conditions)
+        .order_by(func.search_key(Album.title), Album.id)
+        .limit(page_size)
+        .offset(offset)
+    )
+    return list(albums), total
+
+
+def list_genres(session: Session) -> list[str]:
+    """Return the distinct genres of the albums, A to Z."""
+    name = func.json_each(Album.genres).table_valued("value").c.value
+    query = select(name).select_from(Album).join(name.table, true()).distinct()
+    return list(session.scalars(query.order_by(func.search_key(name))))
+
+
+def list_labels(session: Session) -> list[str]:
+    """Return the distinct labels of the albums, A to Z without looking at capitals and accents."""
+    query = select(Album.label).where(Album.label.is_not(None)).distinct()
+    labels = session.scalars(query.order_by(func.search_key(Album.label), Album.label))
+    return [label for label in labels if label is not None]
+
+
+def list_years(session: Session) -> list[int]:
+    """Return the distinct release years of the albums, newest first."""
+    query = select(Album.year).where(Album.year.is_not(None)).distinct()
+    years = session.scalars(query.order_by(Album.year.desc()))
+    return [year for year in years if year is not None]
 
 
 def has_albums(session: Session) -> bool:

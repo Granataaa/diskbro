@@ -31,6 +31,10 @@ afterEach(() => {
 });
 
 it("renders the app into the root element", async () => {
+  vi.stubGlobal("fetch", (url: string) =>
+    Promise.resolve(Response.json(url.startsWith("/api/albums?") ? { items: [], total: 0 } : [])),
+  );
+
   await startApp("/");
 
   expect(await screen.findByRole("heading", { level: 1, name: "Catalogue" })).toBeInTheDocument();
@@ -45,7 +49,12 @@ it("loads a page opened offline by itself when the network comes back", async ()
   await act(() => vi.advanceTimersByTimeAsync(8000));
   expect(screen.getByRole("heading", { name: "Could not load the album" })).toBeInTheDocument();
 
-  vi.stubGlobal("fetch", () => Promise.resolve(Response.json(KIND_OF_BLUE)));
+  // Only the album: the app of the test before is still running, and it requests its lists again.
+  vi.stubGlobal("fetch", (url: string) =>
+    url === "/api/albums/1"
+      ? Promise.resolve(Response.json(KIND_OF_BLUE))
+      : Promise.reject(new TypeError("Failed to fetch")),
+  );
   act(() => {
     window.dispatchEvent(new Event("online"));
   });

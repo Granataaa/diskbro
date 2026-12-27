@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter, MemoryRouter, useNavigate } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { getToken, startSession } from "./auth/session";
@@ -39,15 +39,26 @@ const logIn: Answer = (init) => {
 const register: Answer = () =>
   Promise.resolve(Response.json({ id: 1, username: "alice" }, { status: 201 }));
 
-/** A working server, except for the addresses in `answers`. */
+const noAlbums: Answer = () =>
+  Promise.resolve(Response.json({ items: [], total: 0, page: 1, page_size: 20 }));
+
+const emptyList: Answer = () => Promise.resolve(Response.json([]));
+
+/** A working server with no albums, except for the paths in `answers`. */
 function stubApi(answers: Record<string, Answer> = {}) {
   const allAnswers: Record<string, Answer> = {
     "/api/users/me": currentUser,
     "/api/auth/login": logIn,
     "/api/auth/register": register,
+    "/api/albums": noAlbums,
+    "/api/genres": emptyList,
+    "/api/labels": emptyList,
+    "/api/years": emptyList,
     ...answers,
   };
-  const fetchMock = vi.fn((url: string, init: RequestInit) => (allAnswers[url] ?? noAnswer)(init));
+  const fetchMock = vi.fn((url: string, init: RequestInit) =>
+    (allAnswers[url.split("?")[0]] ?? noAnswer)(init),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -124,6 +135,10 @@ function changeTokenInAnotherTab(token: string | null) {
     window.dispatchEvent(new StorageEvent("storage", { key: "diskbro.token", newValue: token }));
   });
 }
+
+beforeEach(() => {
+  stubApi();
+});
 
 describe("pages", () => {
   it.each([
@@ -255,9 +270,8 @@ describe("login", () => {
     renderApp("/");
 
     expect(await header().findByRole("link", { name: "alice" })).toBeInTheDocument();
-    expect(fetchMock.mock.calls.map(([url, init]) => [url, authorizationOf(init)])).toEqual([
-      ["/api/users/me", "Bearer alice-token"],
-    ]);
+    const userRequests = fetchMock.mock.calls.filter(([url]) => url === "/api/users/me");
+    expect(userRequests.map(([, init]) => authorizationOf(init))).toEqual(["Bearer alice-token"]);
   });
 
   it("goes back to the page where the user clicked Log in", async () => {
@@ -428,7 +442,7 @@ describe("logout", () => {
     expect(await findPage("Catalogue")).toBeInTheDocument();
   });
 
-  it("sends no request", async () => {
+  it("sends no request for the user's data", async () => {
     const fetchMock = stubApi();
     startSession("alice-token");
     renderApp("/");
@@ -438,7 +452,8 @@ describe("logout", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
 
     expect(headerLinkNames()).toContain("Log in");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain("/api/users/me");
+    expect(fetchMock.mock.calls.filter(([, init]) => authorizationOf(init) !== null)).toEqual([]);
   });
 
   it("forgets the user, so the next one never sees the old username", async () => {

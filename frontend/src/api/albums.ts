@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { ApiError, apiRequest } from "./client";
 
@@ -8,19 +8,48 @@ export type Track = {
   duration: string | null;
 };
 
-export type AlbumDetail = {
+export type AlbumSummary = {
   id: number;
   title: string;
   artist: string;
   year: number | null;
   genres: string[];
-  label: string | null;
   cover_url: string | null;
+  average_rating: number | null;
+};
+
+export type AlbumDetail = AlbumSummary & {
+  label: string | null;
   tracklist: Track[];
   discogs_id: number | null;
-  average_rating: number | null;
   rating_count: number;
 };
+
+/** One page of the album list; `total` counts the albums of every page. */
+export type AlbumList = {
+  items: AlbumSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+/** An empty text or `null` means "any". */
+export type AlbumFilters = {
+  q: string;
+  genre: string;
+  year: number | null;
+  label: string;
+  page: number;
+};
+
+/** While another search, filter or page loads, the data is still the one before it. */
+export function albumListQueryOptions(filters: AlbumFilters) {
+  return queryOptions({
+    queryKey: ["albums", "list", filters],
+    queryFn: () => apiRequest<AlbumList>("/albums", { query: filters }),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /**
  * `id` is the text from the page address. The data is `null` when the album does not exist: as an

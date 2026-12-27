@@ -227,6 +227,41 @@ describe("album", () => {
   });
 });
 
+describe("scroll position", () => {
+  it("goes to the top when an album is opened from a link", async () => {
+    stubApi({ "/api/albums/1": found(KIND_OF_BLUE) });
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    const user = renderApp("/rankings");
+
+    await user.click(screen.getByRole("link", { name: "Open album 1" }));
+
+    expect(await findHeading("Kind of Blue")).toBeInTheDocument();
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+  });
+
+  it("goes to the top when a second album is opened from the first one", async () => {
+    stubApi({ "/api/albums/1": found(KIND_OF_BLUE), "/api/albums/2": found(ABBEY_ROAD) });
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    const user = renderApp("/rankings");
+    await user.click(screen.getByRole("link", { name: "Open album 1" }));
+    await findHeading("Kind of Blue");
+    scrollTo.mockClear();
+
+    await user.click(screen.getByRole("link", { name: "Open album 2" }));
+
+    expect(await findHeading("Abbey Road")).toBeInTheDocument();
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+  });
+
+  it("is left to the browser after a reload", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo");
+
+    await renderAlbum();
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
 describe("cover", () => {
   it("is a vinyl when the album has no cover", async () => {
     await renderAlbum({ cover_url: null });

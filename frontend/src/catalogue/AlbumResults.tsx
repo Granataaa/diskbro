@@ -3,9 +3,9 @@ import { Link } from "react-router";
 
 import { type AlbumFilters, albumListQueryOptions } from "../api/albums";
 import { AlbumCard } from "../components/AlbumCard";
+import { PageButtons } from "../components/PageButtons";
 import { TryAgainButton } from "../components/TryAgainButton";
 import { isFiltering } from "./filters";
-import { PageButtons } from "./PageButtons";
 
 const LINK = "text-indigo-700 hover:underline";
 

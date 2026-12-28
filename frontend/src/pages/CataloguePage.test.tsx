@@ -675,43 +675,70 @@ describe("Discogs credit", () => {
 });
 
 describe("loading, empty lists and errors", () => {
-  it("shows that the albums are loading until the first answer arrives", async () => {
+  it("shows that the albums are loading until the first answer arrives", () => {
     stubApi({ "/api/albums": after(5000, albums([KIND_OF_BLUE])) });
 
     renderApp("/");
 
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+
+  it("replaces the loading message with the albums when the first answer arrives", async () => {
+    stubApi({ "/api/albums": after(5000, albums([KIND_OF_BLUE])) });
+    renderApp("/");
+
     await advance(5000);
+
     expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
   });
 
-  it.each([
+  // The page opens on `first`; "Back" leads to `second`, whatever the value that changes.
+  const NEW_LISTS: [name: string, first: string, second: string, url: string][] = [
     ["search", "/", "/?q=miles", "/api/albums?q=miles&page=1"],
     ["filter", "/", "/?genre=Jazz", "/api/albums?genre=Jazz&page=1"],
     ["page", "/", "/?page=2", "/api/albums?page=2"],
-  ])("keeps the old albums, faded, while a new %s loads", async (_name, first, second, url) => {
-    stubApi({
-      "/api/albums?page=1": albums([HOMOGENIC]),
-      [url]: after(5000, albums([KIND_OF_BLUE])),
-    });
-    // The page opens on `first`; "Back" leads to `second`, whatever the value that changes.
-    const user = renderApp(second, first);
-    await screen.findByText("Homogenic");
-    expect(grid()).toHaveAttribute("aria-busy", "false");
-    expect(grid()).not.toHaveClass("opacity-60");
+  ];
 
-    await goBack(user);
+  it.each(NEW_LISTS)(
+    "keeps the old albums, faded, while a new %s loads",
+    async (_name, first, second, url) => {
+      stubApi({
+        "/api/albums?page=1": albums([HOMOGENIC]),
+        [url]: after(5000, albums([KIND_OF_BLUE])),
+      });
+      const user = renderApp(second, first);
+      await screen.findByText("Homogenic");
+      expect(grid()).toHaveAttribute("aria-busy", "false");
+      expect(grid()).not.toHaveClass("opacity-60");
 
-    expect(screen.getByText("Homogenic")).toBeInTheDocument();
-    expect(grid()).toHaveAttribute("aria-busy", "true");
-    expect(grid()).toHaveClass("opacity-60");
-    await advance(5000);
-    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
-    expect(screen.queryByText("Homogenic")).not.toBeInTheDocument();
-    expect(grid()).toHaveAttribute("aria-busy", "false");
-    expect(grid()).not.toHaveClass("opacity-60");
-  });
+      await goBack(user);
+
+      expect(screen.getByText("Homogenic")).toBeInTheDocument();
+      expect(grid()).toHaveAttribute("aria-busy", "true");
+      expect(grid()).toHaveClass("opacity-60");
+    },
+  );
+
+  it.each(NEW_LISTS)(
+    "shows the new albums, not faded, once a new %s loads",
+    async (_name, first, second, url) => {
+      stubApi({
+        "/api/albums?page=1": albums([HOMOGENIC]),
+        [url]: after(5000, albums([KIND_OF_BLUE])),
+      });
+      const user = renderApp(second, first);
+      await screen.findByText("Homogenic");
+      await goBack(user);
+
+      await advance(5000);
+
+      expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+      expect(screen.queryByText("Homogenic")).not.toBeInTheDocument();
+      expect(grid()).toHaveAttribute("aria-busy", "false");
+      expect(grid()).not.toHaveClass("opacity-60");
+    },
+  );
 
   it("says loading, not that nothing was found, after a search without albums", async () => {
     stubApi({

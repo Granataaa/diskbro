@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from backend.models import Album
 
@@ -91,3 +92,210 @@ def test_album_is_rejected_when_id_is_not_an_integer(client: TestClient) -> None
 
     # Assert
     assert response.status_code == 422
+
+
+def titles(response: Response) -> list[str]:
+    """Return the titles of the albums in a page of the list, in order."""
+    return [item["title"] for item in response.json()["items"]]
+
+
+def test_albums_return_the_first_page_of_summaries_when_no_parameter_is_given(
+    client: TestClient, create_album: Callable[..., Album]
+) -> None:
+    # Arrange
+    album = create_album(
+        title="Kind of Blue",
+        artist="Miles Davis",
+        year=1959,
+        genres=["Jazz"],
+        label="Columbia",
+        cover_url="https://example.com/kind-of-blue.jpg",
+        discogs_id=1365432,
+    )
+
+    # Act
+    response = client.get("/api/albums")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [
+            {
+                "id": album.id,
+                "title": "Kind of Blue",
+                "artist": "Miles Davis",
+                "year": 1959,
+                "genres": ["Jazz"],
+                "cover_url": "https://example.com/kind-of-blue.jpg",
+                "average_rating": None,
+            }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 20,
+    }
+
+
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        ("björk", ["Homogenic"]),
+        ("BJÖRK", ["Homogenic"]),
+        ("bjork", ["Homogenic"]),
+        ("Milés", ["Kind of Blue"]),
+        ("es dav", ["Kind of Blue"]),
+        ("moge", ["Homogenic"]),
+        ("%", ["100% Fun"]),
+        ("_", ["Snake_Case"]),
+        ("  Miles Davis ", ["Kind of Blue"]),
+        ("   ", ["100% Fun", "Homogenic", "Kind of Blue", "Snake_Case"]),
+        ("nothing like this", []),
+    ],
+)
+def test_albums_are_searched_by_part_of_title_or_artist(
+    client: TestClient, create_album: Callable[..., Album], q: str, expected: list[str]
+) -> None:
+    # Arrange
+    create_album(title="Homogenic", artist="Björk")
+    create_album(title="Kind of Blue", artist="Miles Davis")
+    create_album(title="100% Fun", artist="Matthew Sweet")
+    create_album(title="Snake_Case", artist="Nobody")
+
+    # Act
+    response = client.get("/api/albums", params={"q": q})
+
+    # Assert
+    assert response.status_code == 200
+    assert titles(response) == expected
+    assert response.json()["total"] == len(expected)
+
+
+def test_albums_are_empty_when_the_searched_text_is_very_long(
+    client: TestClient, create_album: Callable[..., Album]
+) -> None:
+    # Arrange
+    create_album()
+
+    # Act
+    # One character more than SQLite accepts in a LIKE pattern.
+    response = client.get("/api/albums", params={"q": "a" * 50_001})
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+
+def test_albums_are_sorted_by_title_without_capitals_and_accents_then_by_id(
+    client: TestClient, create_album: Callable[..., Album]
+) -> None:
+    # Arrange
+    create_album(id=5, title="abc")
+    for title in ["zeta", "África", "Übersee"]:
+        create_album(title=title)
+    create_album(id=2, title="ABC")
+
+    # Act
+    response = client.get("/api/albums")
+
+    # Assert
+    assert titles(response) == ["ABC", "abc", "África", "Übersee", "zeta"]
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"genre": "Jazz"}, ["A", "B", "C"]),
+        ({"genre": "jazz"}, []),
+        ({"year": 1959}, ["A", "B", "D"]),
+        ({"label": "Columbia"}, ["A", "C", "D"]),
+        ({"label": "Colum"}, []),
+        ({"genre": "Jazz", "year": 1959, "label": "Columbia"}, ["A"]),
+        ({"q": "b", "genre": "Jazz"}, ["B"]),
+    ],
+)
+def test_albums_match_every_filter(
+    client: TestClient,
+    create_album: Callable[..., Album],
+    params: dict[str, str | int],
+    expected: list[str],
+) -> None:
+    # Arrange
+    create_album(title="A", artist="X", genres=["Rock", "Jazz"], year=1959, label="Columbia")
+    create_album(title="B", artist="X", genres=["Jazz"], year=1959, label="Blue Note")
+    create_album(title="C", artist="X", genres=["Jazz"], year=1960, label="Columbia")
+    create_album(title="D", artist="X", genres=["Rock"], year=1959, label="Columbia")
+
+    # Act
+    response = client.get("/api/albums", params=params)
+
+    # Assert
+    assert response.status_code == 200
+    assert titles(response) == expected
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"), [(1, ["A", "B"]), (2, ["C", "D"]), (3, ["E"]), (4, [])]
+)
+def test_albums_are_split_into_pages(
+    client: TestClient, create_album: Callable[..., Album], page: int, expected: list[str]
+) -> None:
+    # Arrange
+    for title in "ABCDE":
+        create_album(title=title)
+
+    # Act
+    response = client.get("/api/albums", params={"page": page, "page_size": 2})
+
+    # Assert
+    assert response.status_code == 200
+    assert titles(response) == expected
+    assert response.json()["total"] == 5
+    assert response.json()["page"] == page
+    assert response.json()["page_size"] == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("page", "0"), ("page_size", "0"), ("page_size", "101"), ("year", "abc")],
+)
+def test_albums_are_rejected_when_a_parameter_is_invalid(
+    client: TestClient, name: str, value: str
+) -> None:
+    # Act
+    response = client.get("/api/albums", params={name: value})
+
+    # Assert
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", name]
+
+
+def test_albums_accept_the_largest_page_size(client: TestClient) -> None:
+    # Act
+    response = client.get("/api/albums", params={"page_size": 100})
+
+    # Assert
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("year", 99999999999999999999),
+        ("year", -99999999999999999999),
+        ("page", 99999999999999999999),
+        # It fits in a SQLite integer, but the number of albums to skip does not.
+        ("page", 9223372036854775807),
+    ],
+)
+def test_albums_are_empty_when_a_number_is_too_large_for_the_database(
+    client: TestClient, create_album: Callable[..., Album], name: str, value: int
+) -> None:
+    # Arrange
+    create_album(year=1959)
+
+    # Act
+    response = client.get("/api/albums", params={name: value})
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json()["items"] == []

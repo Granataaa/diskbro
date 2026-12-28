@@ -240,7 +240,7 @@ then #13 makes the album detail, album summary, list albums, rate an album, list
 
 | Name | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `q` | string | no | – | Case-insensitive substring of the title OR the artist |
+| `q` | string | no | – | Substring of the title OR the artist, ignoring capitals, accents and the spaces around it; only spaces is like no `q` |
 | `genre` | string | no | – | Exact genre name |
 | `year` | integer | no | – | Exact release year |
 | `label` | string | no | – | Exact label name |
@@ -248,7 +248,8 @@ then #13 makes the album detail, album summary, list albums, rate an album, list
 | `page_size` | integer | no | `20` | See [Pagination](#pagination) |
 
 The filters are combined with AND.
-Albums are sorted by title A→Z, case-insensitive, then by `id` ascending.
+An integer `year` that the database cannot store gives `200` with empty `items`.
+Albums are sorted by title A→Z, ignoring capitals and accents, then by `id` ascending.
 
 **Success:** `200`, a [paginated](#pagination) list of [Album summary](#album-summary).
 
@@ -396,11 +397,26 @@ These are the [Album detail](#album-detail) fields without `id`, `discogs_id`, `
 
 **Login:** not required.
 
-**Success:** `200`, a plain JSON array (not paginated) of the distinct label names of the albums in the database, sorted A→Z, case-insensitive.
+**Success:** `200`, a plain JSON array (not paginated) of the distinct label names of the albums in the database, sorted A→Z, ignoring capitals and accents.
 Albums without a label add nothing: `null` never appears in the list.
 
 ```json
 ["Blue Note", "Columbia", "Warp"]
+```
+
+**Errors:** none specific to this endpoint.
+
+### List years
+
+`GET /api/years`
+
+**Login:** not required.
+
+**Success:** `200`, a plain JSON array (not paginated) of the distinct release years of the albums in the database, newest first.
+Albums without a year add nothing: `null` never appears in the list.
+
+```json
+[2023, 1997, 1959]
 ```
 
 **Errors:** none specific to this endpoint.
@@ -654,9 +670,10 @@ Removes the logged-in user's rating of the album.
 - Order:
   1. highest `ranking_score` first — the rounded value returned, so albums showing the same score fall through to the next rules;
   2. then higher `rating_count`;
-  3. then title A→Z, case-insensitive;
+  3. then title A→Z, ignoring capitals and accents;
   4. then `id` ascending.
 - `year_from` greater than `year_to` gives `200` with empty `items`.
+- A `year_from` or `year_to` that the database cannot store is compared like any other integer: never a `422` or a `500`.
 - `position` is 1-based across pages: page 2 with `page_size` 20 starts at position 21.
 
 **Success:** `200`, a [paginated](#pagination) list. Each item has `position` (integer), `album` ([Album summary](#album-summary)), `ranking_score` (number) and `rating_count` (integer).

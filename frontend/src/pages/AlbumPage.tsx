@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { type ReactNode, useEffect } from "react";
+import { Link, NavigationType, useNavigationType, useParams } from "react-router";
 
 import { type AlbumDetail, albumQueryOptions, type Track } from "../api/albums";
 import { AlbumCover } from "../components/AlbumCover";
+import { TryAgainButton } from "../components/TryAgainButton";
 
 const PAGE_HEADING = "text-2xl font-bold";
 const SECTION_HEADING = "text-lg font-bold";
@@ -12,6 +13,13 @@ const LINK = "text-indigo-700 hover:underline";
 export function AlbumPage() {
   const { id = "" } = useParams();
   const { data: album, isPending, refetch } = useQuery(albumQueryOptions(id));
+  const navigationType = useNavigationType();
+
+  useEffect(() => {
+    // The router keeps the scroll position of the page before. After a reload or "Back", the
+    // browser restores the right one by itself.
+    if (navigationType !== NavigationType.Pop) window.scrollTo(0, 0);
+  }, [id, navigationType]);
 
   // The data comes before the status: when a later request fails, the album loaded before is still
   // in `data` and stays on the page.
@@ -36,13 +44,7 @@ export function AlbumPage() {
   return (
     <>
       <h1 className={PAGE_HEADING}>Could not load the album</h1>
-      <button
-        type="button"
-        onClick={() => void refetch()}
-        className="mt-4 rounded bg-indigo-700 px-4 py-2 font-bold text-white hover:bg-indigo-800"
-      >
-        Try again
-      </button>
+      <TryAgainButton onClick={() => void refetch()} />
     </>
   );
 }

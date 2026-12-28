@@ -24,6 +24,10 @@
     of HTTP.
   - Repository, `backend/repositories/`: queries; takes the `Session` first; may `flush`, never
     commits.
+- The search by `q` and the A→Z order of titles and labels ignore capitals and accents with
+  `search_key` (`backend/text.py`), also available in SQL as `func.search_key`. Exact filters and
+  the duplicate check of `POST /api/albums` (#19) do not use it: they follow the
+  [API contract](../../docs/api-contract.md), which does not ignore accents there.
 - Login gives a JWT signed with HS256, valid for 7 days and not stored by the backend. The frontend
   keeps it in `localStorage`, and all open tabs log in and out together.
 - `DISKBRO_SECRET_KEY` (optional, at least 32 bytes) signs the tokens. Without it each start makes a

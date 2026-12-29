@@ -45,7 +45,8 @@
 - All API calls go through `apiRequest` in `frontend/src/api/client.ts`.
 - Pages load data with TanStack Query.
 - A page that requires a login goes inside `RequireLogin` in `App.tsx`. The login state comes from
-  `useIsLoggedIn` and `useCurrentUser`.
+  `useIsLoggedIn` and `useCurrentUser`. A component that keeps something of the user in its state
+  uses `useToken` in its `key`, to start again when the user changes.
 - Query keys of the logged-in user's own data start with `["users", "me"]`: `App.tsx` drops them at
   logout.
 - Forms send with `useSubmit` (`frontend/src/hooks/useSubmit.ts`), not with TanStack Query's

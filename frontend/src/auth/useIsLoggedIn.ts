@@ -1,7 +1,5 @@
-import { useSyncExternalStore } from "react";
-
-import { getToken, subscribeToSession } from "./session";
+import { useToken } from "./useToken";
 
 export function useIsLoggedIn(): boolean {
-  return useSyncExternalStore(subscribeToSession, getToken) !== null;
+  return useToken() !== null;
 }

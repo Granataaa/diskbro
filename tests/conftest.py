@@ -1,6 +1,7 @@
-"""Shared fixtures: an app, fake albums and users on a temporary database, and a fake Discogs."""
+"""Shared fixtures: an app and fake data on a temporary database, and a fake Discogs."""
 
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from itertools import count
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.config import Settings
 from backend.db.session import create_db_engine, create_session_factory
 from backend.main import create_app
-from backend.models import Album, User, create_tables
+from backend.models import Album, Rating, User, create_tables
 
 FAKE_TOKEN = "fake-token-123"
 
@@ -90,6 +91,31 @@ def create_user(session_factory: sessionmaker[Session], user_password: str) -> C
             session.add(user)
             session.commit()
         return user
+
+    return create
+
+
+@pytest.fixture
+def create_rating(
+    session_factory: sessionmaker[Session],
+    create_album: Callable[..., Album],
+    create_user: Callable[..., User],
+) -> Callable[..., Rating]:
+    """Function that saves a fake rating, with any field given by name."""
+
+    def create(**fields: object) -> Rating:
+        """Save a rating of a new album by a new user, unless album_id or user_id is given."""
+        if "album_id" not in fields:
+            fields["album_id"] = create_album().id
+        if "user_id" not in fields:
+            fields["user_id"] = create_user().id
+        rating = Rating(
+            **{"score": 4.0, "rated_at": datetime(2026, 1, 15, 12, 30, tzinfo=UTC), **fields}
+        )
+        with session_factory() as session:
+            session.add(rating)
+            session.commit()
+        return rating
 
     return create
 

@@ -26,9 +26,7 @@ class AlbumSummary(BaseModel):
     year: int | None
     genres: list[str]
     cover_url: str | None
-    # Album has no ratings until #13: this default, and the one of rating_count, are what the API
-    # contract sets until then.
-    average_rating: float | None = None
+    average_rating: float | None
 
 
 class AlbumDetail(AlbumSummary):
@@ -37,7 +35,7 @@ class AlbumDetail(AlbumSummary):
     label: str | None
     tracklist: list[AlbumTrack]
     discogs_id: int | None
-    rating_count: int = 0
+    rating_count: int
 
 
 class AlbumListParams(PageParams):

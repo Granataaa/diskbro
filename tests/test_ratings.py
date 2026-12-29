@@ -386,6 +386,7 @@ def test_rating_is_saved_when_score_is_allowed(
         '{"score": null}',
         '{"score": 0}',
         '{"score": 3.3}',
+        '{"score": 4.4999999999}',
         '{"score": 5.5}',
         '{"score": NaN}',
         '{"score": 1e400}',

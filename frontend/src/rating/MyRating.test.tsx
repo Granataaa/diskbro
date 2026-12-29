@@ -476,6 +476,33 @@ describe("Remove rating", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(checkedStars()).toEqual([]);
   });
+
+  it("keeps a star chosen while the rating is being removed", async () => {
+    const server = startServer({ "alice 1": 3 });
+    const answerRemoval = server.hold(`DELETE ${RATING}`);
+    const user = await renderAlbumForAlice();
+    await user.click(removeButton());
+
+    await user.click(star("2 stars"));
+    await answerRemoval();
+
+    expect(checkedStars()).toEqual(["2 stars"]);
+    expect(star("2 stars")).toHaveFocus();
+    expect(saveButton()).toHaveAttribute("aria-disabled", "false");
+    expect(queryRemoveButton()).not.toBeInTheDocument();
+  });
+
+  it("leaves the keyboard focus on Save when its own button goes away", async () => {
+    startServer({ "alice 1": 3 });
+    const user = await renderAlbumForAlice();
+    removeButton().focus();
+
+    await user.keyboard("{Enter}");
+    await screen.findByText("No ratings yet");
+
+    expect(queryRemoveButton()).not.toBeInTheDocument();
+    expect(saveButton()).toHaveFocus();
+  });
 });
 
 describe("catalogue", () => {
@@ -630,6 +657,40 @@ describe("another album or user", () => {
 
     expect(server.scores).toEqual({ "alice 1": 4.5, "bob 1": 2 });
     expect(checkedStars()).toEqual(["2 stars"]);
+  });
+
+  it("still loads their own rating when a save of the user before is answered first", async () => {
+    const server = startServer({ "bob 1": 2 });
+    const answerAlice = server.hold(`PUT ${RATING}`);
+    const user = await renderAlbumForAlice();
+    await user.click(star("4.5 stars"));
+    await user.click(saveButton());
+    const answerBob = server.hold(`GET ${RATING}`);
+    changeTokenInAnotherTab("bob");
+    await advance(100);
+
+    await answerAlice();
+    await answerBob();
+
+    expect(checkedStars()).toEqual(["2 stars"]);
+  });
+
+  it("sees the new average when a save ends after the logout", async () => {
+    const server = startServer({ "carol 1": 3 });
+    const answerSave = server.hold(`PUT ${RATING}`);
+    const user = await renderAlbumForAlice();
+    await user.click(star("5 stars"));
+    await user.click(saveButton());
+    // The server saves the score only after the page has loaded the album again.
+    delete server.scores["alice 1"];
+    changeTokenInAnotherTab(null);
+    await advance(100);
+    expect(screen.getByText("3 (1 rating)")).toBeInTheDocument();
+
+    server.scores["alice 1"] = 5;
+    await answerSave();
+
+    expect(await screen.findByText("4 (2 ratings)")).toBeInTheDocument();
   });
 });
 

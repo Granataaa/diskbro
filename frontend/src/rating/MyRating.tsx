@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { myScoreQueryOptions, removeMyScore, saveMyScore } from "../api/ratings";
 import { getToken } from "../auth/session";
@@ -52,21 +52,28 @@ function RatingForm({ albumId, savedScore }: { albumId: number; savedScore: numb
   // One for both buttons, so that they never send together.
   const { isSending, error, submit } = useSubmit(sendScore);
   const canSave = choice !== null && choice !== savedScore;
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
 
   /** `null` removes the rating. */
   async function sendScore(score: number | null): Promise<void> {
     const { queryKey } = myScoreQueryOptions(albumId);
     const token = getToken();
     await (score === null ? removeMyScore(albumId) : saveMyScore(albumId, score));
+    // The average and the count, here and in the catalogue: everybody sees them, so also when the
+    // user has changed.
+    void queryClient.invalidateQueries({ queryKey: ["albums"] });
+    // The cache now belongs to another user, whose request must not be cancelled either.
+    if (getToken() !== token) return;
     // An answer to an older request must not undo this one.
     await queryClient.cancelQueries({ queryKey });
-    // The cache now belongs to another user.
-    if (getToken() !== token) return;
+    // The button goes away with the rating, and the keyboard focus would be lost.
+    if (score === null && document.activeElement === removeButton.current) {
+      saveButton.current?.focus();
+    }
     queryClient.setQueryData(queryKey, score);
-    // The average and the count, here and in the catalogue.
-    void queryClient.invalidateQueries({ queryKey: ["albums"] });
-    // A choice made while a save was being sent stays.
-    setChoice((current) => (score === null || current === score ? null : current));
+    // `choice` is the one at the click: a star chosen while sending stays.
+    setChoice((current) => (current === choice ? null : current));
   }
 
   return (
@@ -86,6 +93,7 @@ function RatingForm({ albumId, savedScore }: { albumId: number; savedScore: numb
       <div className="flex flex-wrap items-center gap-4">
         {/* Not `disabled`, which would take the keyboard focus away from the button. */}
         <button
+          ref={saveButton}
           type="submit"
           aria-disabled={isSending || !canSave}
           className="rounded bg-indigo-700 px-4 py-2 font-bold text-white hover:bg-indigo-800 aria-disabled:opacity-60"
@@ -94,6 +102,7 @@ function RatingForm({ albumId, savedScore }: { albumId: number; savedScore: numb
         </button>
         {savedScore !== null && (
           <button
+            ref={removeButton}
             type="button"
             aria-disabled={isSending}
             onClick={() => submit(null)}

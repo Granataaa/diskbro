@@ -19,20 +19,30 @@ def save_rating(session_factory: sessionmaker[Session], rating: Rating) -> None:
 
 
 # hand-written
-def test_rating_save_fails_when_user_has_already_rated_the_album(
+def test_rating_rejects_duplicate_entry_when_same_user_rates_same_album(
     session_factory: sessionmaker[Session],
 ) -> None:
     # Arrange
-    rated_at = datetime(2026, 1, 15, 12, 30, tzinfo=UTC)
-    save_rating(session_factory, Rating(album_id=1, user_id=2, score=4.0, rated_at=rated_at))
-    duplicate = Rating(album_id=1, user_id=2, score=2.5, rated_at=rated_at)
+    first = Rating(
+        album_id=10,
+        user_id=20,
+        score=3.5,
+        rated_at=datetime(2026, 3, 1, 18, 0, tzinfo=UTC),
+    )
+    second = Rating(
+        album_id=10,
+        user_id=20,
+        score=5.0,
+        rated_at=datetime(2026, 3, 2, 18, 0, tzinfo=UTC),
+    )
+    save_rating(session_factory, first)
 
     # Act
-    with pytest.raises(IntegrityError) as error:
-        save_rating(session_factory, duplicate)
+    with pytest.raises(IntegrityError) as exc_info:
+        save_rating(session_factory, second)
 
     # Assert
-    assert "UNIQUE constraint failed: ratings.album_id, ratings.user_id" in str(error.value.orig)
+    assert "UNIQUE constraint failed: ratings.album_id, ratings.user_id" in str(exc_info.value.orig)
 
 
 @pytest.mark.parametrize("field", ["album_id", "user_id", "score", "rated_at"])

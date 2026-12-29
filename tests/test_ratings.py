@@ -73,7 +73,6 @@ def set_clock(mocker: MockerFixture, now: datetime) -> None:
     mocker.patch("backend.services.ratings.datetime").now.side_effect = now.astimezone
 
 
-# hand-written
 def test_first_rating_is_saved_and_counted_with_the_earlier_ones(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -102,7 +101,6 @@ def test_first_rating_is_saved_and_counted_with_the_earlier_ones(
     assert read.json() == {"score": 4.5}
 
 
-# hand-written
 def test_second_rating_replaces_the_first_when_score_is_different(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -129,7 +127,6 @@ def test_second_rating_replaces_the_first_when_score_is_different(
     assert read.json() == {"score": 2}
 
 
-# hand-written
 def test_deleted_rating_is_no_longer_found_or_counted(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -158,7 +155,6 @@ def test_deleted_rating_is_no_longer_found_or_counted(
     assert album_body["rating_count"] == 1
 
 
-# hand-written
 def test_second_delete_of_a_rating_gives_404(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -179,7 +175,6 @@ def test_second_delete_of_a_rating_gives_404(
     assert response.json() == {"detail": "Rating not found"}
 
 
-# hand-written
 def test_ratings_of_two_users_are_independent_when_album_is_the_same(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -207,7 +202,6 @@ def test_ratings_of_two_users_are_independent_when_album_is_the_same(
     assert alice_after_bob_deleted.json() == {"score": 4.5}
 
 
-# hand-written
 def test_first_rating_leaves_one_row_when_sent_twice_at_the_same_moment(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -239,7 +233,6 @@ def test_first_rating_leaves_one_row_when_sent_twice_at_the_same_moment(
     assert count_ratings(session_factory) == 1
 
 
-# hand-written
 def test_rated_at_is_in_utc_and_moves_forward_when_score_changes(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -266,7 +259,6 @@ def test_rated_at_is_in_utc_and_moves_forward_when_score_changes(
     assert changed_at == datetime(2026, 1, 16, 9, 0)
 
 
-# hand-written
 def test_rated_at_does_not_change_when_the_same_score_is_sent_again(
     client: TestClient,
     create_album: Callable[..., Album],
@@ -291,7 +283,6 @@ def test_rated_at_does_not_change_when_the_same_score_is_sent_again(
     assert read_rated_at(session_factory, album.id, user.id) == datetime(2026, 1, 15, 12, 30)
 
 
-# hand-written
 @pytest.mark.parametrize(
     ("scores", "average"),
     [
@@ -320,7 +311,6 @@ def test_album_average_rating_is_rounded_half_up(
     assert response.json()["average_rating"] == average
 
 
-# hand-written
 def test_album_has_no_average_rating_when_nobody_has_rated_it(
     client: TestClient, create_album: Callable[..., Album]
 ) -> None:
@@ -336,7 +326,6 @@ def test_album_has_no_average_rating_when_nobody_has_rated_it(
     assert body["rating_count"] == 0
 
 
-# hand-written
 def test_album_rating_count_includes_only_its_own_ratings_when_another_album_is_rated(
     client: TestClient,
     create_album: Callable[..., Album],

@@ -256,37 +256,37 @@ def test_albums_are_split_into_pages(
 
 # hand-written
 @pytest.mark.parametrize(
-    ("params", "expected"),
+    ("query", "expected_averages"),
     [
-        ({"page": 1, "page_size": 2}, {"A": None, "B": 3.3}),
-        ({"page": 2, "page_size": 2}, {"C": 4.5, "D": None}),
-        ({"genre": "Jazz"}, {"B": 3.3, "D": None}),
+        ({"page": 1, "page_size": 2}, [("Blue Train", 4.3), ("Kind of Blue", None)]),
+        ({"page": 2, "page_size": 2}, [("Master of Puppets", None), ("Paranoid", 4.0)]),
+        ({"genre": "Metal"}, [("Master of Puppets", None), ("Paranoid", 4.0)]),
     ],
-    ids=["first page", "later page", "filter"],
+    ids=["first page", "second page", "filtered by genre"],
 )
-def test_albums_return_the_average_rating_of_each_album(
+def test_albums_include_average_rating_for_each_item(
     client: TestClient,
     create_album: Callable[..., Album],
     create_rating: Callable[..., Rating],
-    params: dict[str, str | int],
-    expected: dict[str, float | None],
+    query: dict[str, str | int],
+    expected_averages: list[tuple[str, float | None]],
 ) -> None:
     # Arrange
-    create_album(title="A", genres=["Rock"])
-    album_b = create_album(title="B", genres=["Jazz"])
-    album_c = create_album(title="C", genres=["Rock"])
-    create_album(title="D", genres=["Jazz"])
-    create_rating(album_id=album_b.id, score=3)
-    create_rating(album_id=album_b.id, score=3.5)
-    create_rating(album_id=album_c.id, score=4.5)
+    blue_train = create_album(title="Blue Train", genres=["Jazz"])
+    create_album(title="Kind of Blue", genres=["Jazz"])
+    create_album(title="Master of Puppets", genres=["Metal"])
+    paranoid = create_album(title="Paranoid", genres=["Metal"])
+    create_rating(album_id=blue_train.id, score=4.0)
+    create_rating(album_id=blue_train.id, score=4.5)
+    create_rating(album_id=paranoid.id, score=4.0)
 
     # Act
-    response = client.get("/api/albums", params=params)
+    response = client.get("/api/albums", params=query)
 
     # Assert
     assert response.status_code == 200
-    averages = {item["title"]: item["average_rating"] for item in response.json()["items"]}
-    assert averages == expected
+    items = response.json()["items"]
+    assert [(item["title"], item["average_rating"]) for item in items] == expected_averages
 
 
 @pytest.mark.parametrize(

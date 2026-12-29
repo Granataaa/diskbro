@@ -225,9 +225,6 @@ The add-album form offers this list, not [List genres](#list-genres), which retu
 - `rating_count` is the number of ratings, `0` when none.
 - The frontend shows `average_rating` as received, without rounding it again.
 
-Until #13 (the `Rating` model) is merged, album endpoints return `average_rating: null` and `rating_count: 0`;
-then #13 makes the album detail, album summary, list albums, rate an album, list similar albums and rankings return real values.
-
 ## Albums
 
 ### List albums

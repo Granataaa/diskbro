@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from backend.models import Album
+from backend.models import Album, Rating
 
 
 def test_album_returns_every_field_when_all_are_saved(
@@ -252,6 +252,70 @@ def test_albums_are_split_into_pages(
     assert response.json()["total"] == 5
     assert response.json()["page"] == page
     assert response.json()["page_size"] == 2
+
+
+# hand-written
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"page": 1, "page_size": 2}, {"A": None, "B": 3.3}),
+        ({"page": 2, "page_size": 2}, {"C": 4.5, "D": None}),
+        ({"genre": "Jazz"}, {"B": 3.3, "D": None}),
+    ],
+    ids=["first page", "later page", "filter"],
+)
+def test_albums_return_the_average_rating_of_each_album(
+    client: TestClient,
+    create_album: Callable[..., Album],
+    create_rating: Callable[..., Rating],
+    params: dict[str, str | int],
+    expected: dict[str, float | None],
+) -> None:
+    # Arrange
+    create_album(title="A", genres=["Rock"])
+    album_b = create_album(title="B", genres=["Jazz"])
+    album_c = create_album(title="C", genres=["Rock"])
+    create_album(title="D", genres=["Jazz"])
+    create_rating(album_id=album_b.id, score=3)
+    create_rating(album_id=album_b.id, score=3.5)
+    create_rating(album_id=album_c.id, score=4.5)
+
+    # Act
+    response = client.get("/api/albums", params=params)
+
+    # Assert
+    assert response.status_code == 200
+    averages = {item["title"]: item["average_rating"] for item in response.json()["items"]}
+    assert averages == expected
+
+
+@pytest.mark.parametrize(
+    ("scores_of_b", "scores_of_c"),
+    [([], []), ([2, 3], [5])],
+    ids=["without ratings", "with ratings"],
+)
+def test_albums_have_the_same_total_and_order_with_and_without_ratings(
+    client: TestClient,
+    create_album: Callable[..., Album],
+    create_rating: Callable[..., Rating],
+    scores_of_b: list[float],
+    scores_of_c: list[float],
+) -> None:
+    # Arrange
+    create_album(title="A")
+    album_b = create_album(title="B")
+    album_c = create_album(title="C")
+    for score in scores_of_b:
+        create_rating(album_id=album_b.id, score=score)
+    for score in scores_of_c:
+        create_rating(album_id=album_c.id, score=score)
+
+    # Act
+    response = client.get("/api/albums")
+
+    # Assert
+    assert titles(response) == ["A", "B", "C"]
+    assert response.json()["total"] == 3
 
 
 @pytest.mark.parametrize(

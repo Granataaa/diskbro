@@ -6,6 +6,8 @@ from unicodedata import category
 from pydantic import AfterValidator, BaseModel, Field
 from pydantic_core import PydanticCustomError
 
+from backend.schemas.request_body import RequestBody
+
 # The registration rules (username and password, in RegisterRequest and check_password_characters)
 # are mirrored in frontend/src/auth/rules.ts: change them together.
 
@@ -31,7 +33,7 @@ def check_password_characters(password: str) -> str:
     return password
 
 
-class RegisterRequest(BaseModel):
+class RegisterRequest(RequestBody):
     """Username and password of a new user."""
 
     username: Annotated[str, Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -42,7 +44,7 @@ class RegisterRequest(BaseModel):
     ]
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(RequestBody):
     """Credentials of a user; the registration rules do not apply, a wrong value is just wrong."""
 
     username: str

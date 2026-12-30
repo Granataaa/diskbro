@@ -72,6 +72,7 @@ Every 422 has a `detail` list, one item per problem found:
 - Input rules checked outside the schema (e.g. the extra album rules of #19) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
+- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number too large for a float, such as `1e400`) or half of a surrogate pair (e.g. `"\ud800"` alone) is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character.
 
 Fixed `detail` texts:
 
@@ -468,6 +469,7 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 | `password` | string | yes | – | |
 
 The [registration](#register) rules do not apply: a value that breaks them is a 401, not a 422.
+The exception is a value that no request body can contain, which is a 422, see [Errors](#errors).
 
 ```json
 {"username": "alice", "password": "<password>"}
@@ -482,7 +484,7 @@ The [registration](#register) rules do not apply: a value that breaks them is a 
 **Errors:**
 
 - `401` → wrong username or wrong password (same text for both) → `"Invalid username or password"`.
-- `422` → a field is missing or is not a string → validation error list, see [Errors](#errors).
+- `422` → a field is missing or is not a string, or the body contains a value that no request body can contain → validation error list, see [Errors](#errors).
 - `429` → 10 failed logins of the same user in 5 minutes → `"Too many failed logins"`, also with the right password, until the 5 minutes end. The header `Retry-After` gives the seconds left. A successful login resets the count.
 
 There is no logout endpoint, see [Authentication](#authentication).
@@ -593,7 +595,7 @@ Creates the logged-in user's rating of the album, or replaces it.
 
 - `401` → token missing, invalid or expired → `"Not authenticated"`.
 - `404` → the album does not exist → `"Album not found"`.
-- `422` → `score` is not a JSON number (a string such as `"4"`, a boolean), is not a multiple of 0.5 (e.g. `3.3`) or is outside 0.5–5; `id` is not an integer → validation error list, see [Errors](#errors). **Such a score is rejected, never coerced.**
+- `422` → `score` is not a JSON number (a string such as `"4"`, a boolean), is not a multiple of 0.5 (e.g. `3.3`) or is outside 0.5–5; the body contains a value that no request body can contain; `id` is not an integer → validation error list, see [Errors](#errors). **Such a score is rejected, never coerced.**
 
 ### Get my rating
 

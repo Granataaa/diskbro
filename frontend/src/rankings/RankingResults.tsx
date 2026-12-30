@@ -32,11 +32,14 @@ export function RankingResults({ filters, firstPagePath, onPageChange }: Ranking
         >
           {data.items.map((item) => (
             <li key={item.album.id}>
-              <Link to={`/albums/${item.album.id}`} className="group flex items-start gap-4 py-4">
-                <span className="w-10 shrink-0 text-lg font-bold text-gray-600">
+              <Link
+                to={`/albums/${item.album.id}`}
+                className="group flex items-center gap-4 py-4 sm:gap-6"
+              >
+                <span className="w-10 shrink-0 text-xl font-bold text-gray-600 sm:w-12 sm:text-2xl">
                   #{item.position}
                 </span>
-                <div className="w-16 shrink-0">
+                <div className="w-32 shrink-0 sm:w-40">
                   <AlbumCover
                     key={item.album.cover_url}
                     url={item.album.cover_url}

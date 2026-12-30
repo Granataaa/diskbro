@@ -16,9 +16,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright>=1.66.1",
     "pytest>=9.2.0",
+    "pytest-bdd>=9.0.1",
     "pytest-cov>=7.1.0",
     "pytest-mock>=3.17.0",
+    "pytest-playwright>=0.10.0",
     "ruff>=0.17.6",
     "ty>=1.1.0",
 ]

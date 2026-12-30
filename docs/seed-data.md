@@ -146,8 +146,8 @@ When the script stops, the seed file does not change.
 1. Find the release on Discogs. Its id is the number in an address like `discogs.com/release/6276183`. The number in `discogs.com/master/5460` is a master id: do not use it.
 2. Add or change the album's line in `backend/data/album_list.json`. Write the artist and title as [the script converts them](#how-the-script-converts-discogs-data).
 3. [Run the script](#run-the-script). If it leaves an album out, correct or replace that album in the list and run it again.
-4. Run `uv run pytest`.
-5. Commit both files.
+4. Run `uv run pytest`, then the [E2E tests](../AGENTS.md#commands): their scenarios name some of these albums.
+5. Commit both files, and any scenario you had to change.
 
 If the test finds a different artist or title, compare the list with the seed file:
 

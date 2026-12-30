@@ -39,6 +39,8 @@
   that no test reaches the real API or really waits.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
   helper. `monkeypatch` is for environment variables and the working directory.
+- Never name a parameter or fixture of a unit test `page`, `context`, `new_context`, `browser`,
+  `browser_type` or `browser_name`: `pytest-playwright` would run the test once per browser.
 
 ## Frontend
 
@@ -58,3 +60,23 @@
 - Add a doc comment only when the name and types don't say enough.
 - Tests sit beside the file they test and never call a real server.
 - Test names are plain sentences, e.g. `returns undefined for a 204`.
+
+## E2E tests
+
+- Scenarios go in `e2e/features/<feature>.feature`, their steps in `e2e/test_<feature>.py`, which
+  loads the file with `scenarios(...)`: a `.feature` file that no module loads never runs, and
+  nothing warns about it. Steps and fixtures used by several features go in `e2e/conftest.py`.
+- A step's text says exactly what the step checks, limits included: one that sees only the first
+  page of a list says "is on the first page of the catalogue", not "is in the catalogue".
+- The rules on test names and `# Arrange` / `# Act` / `# Assert` in "Python tests" do not apply:
+  pytest-bdd makes the test functions. Step functions have a docstring, like all others.
+- Each scenario, in each browser, starts with a new app that holds only the seed data and no users,
+  and with a logged-out browser. `page.goto("/")` opens that app; `page.request` calls its API.
+- Other sites are blocked, so covers show the `No cover` drawing. Pages must come from `page`,
+  `context` or `new_context`: one made from `browser` directly is not blocked. Other programs on
+  this computer are not blocked: use only relative addresses, such as `/login`, or a test could
+  change the developer's own database.
+- The tests use the build in `frontend/dist` and do not notice an old one: build again after a
+  frontend change, or they test old code.
+- A new setting with a path inside the project (such as a data folder) gets a temporary value in the
+  `app_url` fixture, or the tests would use the developer's files.

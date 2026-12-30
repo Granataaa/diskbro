@@ -16,10 +16,14 @@ def reject_api_paths(request: Request) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
 
 
+def is_build_complete(build_dir: Path) -> bool:
+    """Tell whether the folder holds a frontend build that the app can serve."""
+    return (build_dir / "index.html").is_file() and (build_dir / "assets").is_dir()
+
+
 def serve_frontend(app: FastAPI, build_dir: Path) -> None:
     """Serve the frontend build, if there is a complete one when the app is created."""
-    assets_dir = build_dir / "assets"
-    if not (build_dir / "index.html").is_file() or not assets_dir.is_dir():
+    if not is_build_complete(build_dir):
         return
 
     for extension, content_type in CONTENT_TYPES.items():
@@ -30,5 +34,5 @@ def serve_frontend(app: FastAPI, build_dir: Path) -> None:
     # shows the right page or "Page not found". Other clients get a 404.
     router.frontend("/", directory=build_dir, fallback="index.html")
     # A missing build file must be a 404, not the app's HTML.
-    router.frontend("/assets", directory=assets_dir, fallback=None)
+    router.frontend("/assets", directory=build_dir / "assets", fallback=None)
     app.include_router(router)

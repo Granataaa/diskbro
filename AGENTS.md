@@ -2,7 +2,8 @@
 
 Web app to discover, catalogue and rate music albums, with data imported from Discogs.
 Backend: FastAPI, SQLAlchemy 2 and SQLite (`backend/`), tests with pytest (`tests/`);
-frontend: React + TypeScript + Tailwind (Vite).
+frontend: React + TypeScript + Tailwind (Vite); end-to-end (E2E) tests with Playwright and
+pytest-bdd (`e2e/`).
 Python 3.13, managed with uv. The frontend is in `frontend/`, managed with npm; its Node version is
 in `.node-version`.
 
@@ -28,8 +29,18 @@ npm run typecheck      # types only
 npm run build          # type check and build
 ```
 
+End-to-end (E2E) tests, from the repo root. They use the build in `frontend/dist`: run
+`npm run build` in `frontend/` first, and again after each frontend change. On Linux add
+`--with-deps` to the browser install. Add `--browser chromium` to the tests for only one browser.
+
+```sh
+uv run playwright install chromium webkit   # once, and when Playwright is updated
+uv run pytest e2e --no-cov                  # every scenario in both browsers
+```
+
 Before pushing, run the backend tests, lint, format and type checks, and the frontend tests, lint,
 format and type checks, and build: CI runs the same on every pull request.
+CI does not run the E2E tests yet: after a change to the frontend or the API, run them too.
 
 ## Hard rules
 

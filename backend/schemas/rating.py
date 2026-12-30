@@ -1,23 +1,13 @@
 """Schemas of the rating endpoints."""
 
-from math import isfinite
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic_core import PydanticKnownError
 
+from backend.schemas.request_body import RequestBody
+
 _SCORE_STEP = 0.5
-
-
-def _name_non_finite_numbers(value: object) -> object:
-    """Replace every NaN and infinity in a JSON value with its name as text."""
-    if isinstance(value, float) and not isfinite(value):
-        return str(value)
-    if isinstance(value, dict):
-        return {key: _name_non_finite_numbers(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_name_non_finite_numbers(item) for item in value]
-    return value
 
 
 def _check_score_step(score: float) -> float:
@@ -27,7 +17,7 @@ def _check_score_step(score: float) -> float:
     return score
 
 
-class RatingRequest(BaseModel):
+class RatingRequest(RequestBody):
     """Score that the user gives to an album."""
 
     # frontend/src/rating/StarInput.tsx offers the same values: change them together.
@@ -37,17 +27,6 @@ class RatingRequest(BaseModel):
         Field(strict=True, ge=0.5, le=5, multiple_of=_SCORE_STEP),
         AfterValidator(_check_score_step),
     ]
-
-    @model_validator(mode="before")
-    @classmethod
-    def name_non_finite_numbers(cls, body: object) -> object:
-        """Replace every NaN and infinity in the body with text, which `score` then rejects.
-
-        Python's JSON parser accepts NaN and 1e400 (infinity), but JSON cannot contain them: the
-        422, which repeats the wrong input, would crash with a 500. Any part of the body can end up
-        in that input, not only `score`.
-        """
-        return _name_non_finite_numbers(body)
 
 
 class RatingResponse(BaseModel):

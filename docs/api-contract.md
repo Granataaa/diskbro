@@ -72,11 +72,13 @@ Every 422 has a `detail` list, one item per problem found:
 - Input rules checked outside the schema (e.g. the extra album rules of #19) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
+- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number with an exponent or decimals that is too large for a float, such as `1e400`), half of a surrogate pair (e.g. `"\ud800"` alone) or lists and objects nested more than 100 levels deep is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character. The body itself is the first level: `{"x": [1]}` has two. A body nested so deep that it cannot be read is a 400, see [Status codes](#status-codes).
 
 Fixed `detail` texts:
 
 | Status | When | `detail` |
 |---|---|---|
+| 400 | JSON body that cannot be read (FastAPI default) | `"There was an error parsing the body"` |
 | 401 | Protected endpoint, token missing, invalid or expired (header `WWW-Authenticate: Bearer`) | `"Not authenticated"` |
 | 401 | Log in with a wrong username or password | `"Invalid username or password"` |
 | 404 | Album does not exist | `"Album not found"` |
@@ -95,6 +97,7 @@ Fixed `detail` texts:
 | 200 | OK |
 | 201 | Created |
 | 204 | Deleted, no body |
+| 400 | JSON body that cannot be read: bytes that cannot be decoded, an integer of more than 4,300 digits, or thousands of nested levels (how many depends on the operating system) |
 | 401 | Not logged in, or token missing, invalid or expired; also wrong credentials on log in |
 | 404 | Resource not found |
 | 409 | Conflict: username taken, duplicate album |
@@ -102,7 +105,7 @@ Fixed `detail` texts:
 | 429 | Too many failed logins |
 | 500 | Unexpected server error; plain-text body, not JSON |
 
-**No 400 is used.**
+**A 400 is only for a body that cannot be read.** Text that is not valid JSON, or that breaks an input rule, is a 422.
 
 ### Pagination
 
@@ -468,6 +471,7 @@ For how protected endpoints receive the token, see [Authentication](#authenticat
 | `password` | string | yes | – | |
 
 The [registration](#register) rules do not apply: a value that breaks them is a 401, not a 422.
+The exception is a value that no request body can contain, which is a 422, see [Errors](#errors).
 
 ```json
 {"username": "alice", "password": "<password>"}
@@ -482,7 +486,7 @@ The [registration](#register) rules do not apply: a value that breaks them is a 
 **Errors:**
 
 - `401` → wrong username or wrong password (same text for both) → `"Invalid username or password"`.
-- `422` → a field is missing or is not a string → validation error list, see [Errors](#errors).
+- `422` → a field is missing or is not a string, or the body contains a value that no request body can contain → validation error list, see [Errors](#errors).
 - `429` → 10 failed logins of the same user in 5 minutes → `"Too many failed logins"`, also with the right password, until the 5 minutes end. The header `Retry-After` gives the seconds left. A successful login resets the count.
 
 There is no logout endpoint, see [Authentication](#authentication).
@@ -593,7 +597,7 @@ Creates the logged-in user's rating of the album, or replaces it.
 
 - `401` → token missing, invalid or expired → `"Not authenticated"`.
 - `404` → the album does not exist → `"Album not found"`.
-- `422` → `score` is not a JSON number (a string such as `"4"`, a boolean), is not a multiple of 0.5 (e.g. `3.3`) or is outside 0.5–5; `id` is not an integer → validation error list, see [Errors](#errors). **Such a score is rejected, never coerced.**
+- `422` → `score` is not a JSON number (a string such as `"4"`, a boolean), is not a multiple of 0.5 (e.g. `3.3`) or is outside 0.5–5; the body contains a value that no request body can contain; `id` is not an integer → validation error list, see [Errors](#errors). **Such a score is rejected, never coerced.**
 
 ### Get my rating
 

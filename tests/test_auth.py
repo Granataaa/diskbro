@@ -6,14 +6,54 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from pydantic import ValidationError
 from pytest_mock import MockerFixture
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.models import User
+from backend.schemas.auth import LoginRequest
 from backend.services.login_limiter import MAX_FAILURES, WINDOW_SECONDS
 
 PASSWORD = "Bluetrain!"
+
+# Raw text, because the test client cannot write these values. The last five would be valid without
+# the extra field.
+UNWRITABLE_BODIES = [
+    '{"username": NaN, "password": "Bluetrain!"}',
+    '{"username": 1e400, "password": "Bluetrain!"}',
+    '{"username": -Infinity, "password": "Bluetrain!"}',
+    '{"username": ["x", NaN], "password": "Bluetrain!"}',
+    '{"username": "alice", "password": NaN}',
+    '{"x": NaN}',
+    "NaN",
+    "[NaN]",
+    r'{"username": "\ud800", "password": "Bluetrain!"}',
+    r'{"username": "alice", "password": "Bluetrain!\ud800"}',
+    r'"\ud800"',
+    '{"username": "alice", "password": "Bluetrain!", "x": NaN}',
+    '{"username": "alice", "password": "Bluetrain!", "x": {"y": [-1e400]}}',
+    r'{"username": "alice", "password": "Bluetrain!", "x": "\ud800"}',
+    r'{"username": "alice", "password": "Bluetrain!", "x": [{"y": "\udfb5"}]}',
+    r'{"username": "alice", "password": "Bluetrain!", "\ud800": 1}',
+]
+
+# The body itself is one more level. The first would be valid without the extra field. The second
+# has fewer levels than the 3,000 that the JSON parser reads on Windows.
+TOO_DEEP_BODIES = [
+    pytest.param(
+        '{"username": "alice", "password": "Bluetrain!", "x": '
+        + '[1, {"y": ' * 50
+        + "1"
+        + "}]" * 50
+        + "}",
+        id="101 levels in an unused field",
+    ),
+    pytest.param(
+        '{"username": "alice", "x": ' + "[" * 1999 + "]" * 1999 + "}",
+        id="2000 levels and no password",
+    ),
+]
 
 
 def register(client: TestClient, username: str = "Alice", password: str = PASSWORD) -> Response:
@@ -24,6 +64,19 @@ def register(client: TestClient, username: str = "Alice", password: str = PASSWO
 def log_in(client: TestClient, username: str, password: str) -> Response:
     """Send a login."""
     return client.post("/api/auth/login", json={"username": username, "password": password})
+
+
+def send_text(client: TestClient, action: str, body: str) -> Response:
+    """Send raw text as the JSON body of a registration or a login."""
+    return client.post(
+        f"/api/auth/{action}", headers={"Content-Type": "application/json"}, content=body
+    )
+
+
+def count_users(session_factory: sessionmaker[Session]) -> int:
+    """Count the users in the database."""
+    with session_factory() as session:
+        return session.scalars(select(func.count()).select_from(User)).one()
 
 
 def read_password_hash(session_factory: sessionmaker[Session]) -> str:
@@ -83,7 +136,7 @@ def test_register_saves_what_the_hashing_returns(
     assert read_password_hash(session_factory) == "hash-from-mock"
 
 
-@pytest.mark.parametrize("username", ["abc", "a" * 30, "Miles_Davis-59"])
+@pytest.mark.parametrize("username", ["abc", "a" * 30, "Miles_Davis-59", "nan"])
 def test_register_accepts_valid_username(username: str, client: TestClient) -> None:
     # Act
     response = register(client, username=username)
@@ -162,6 +215,71 @@ def test_register_gives_422_when_password_breaks_a_rule(
     ]
 
 
+@pytest.mark.parametrize("body", UNWRITABLE_BODIES)
+def test_register_gives_422_and_saves_nothing_when_body_has_a_value_json_cannot_repeat(
+    body: str, client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    # Act
+    response = send_text(client, "register", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    assert count_users(session_factory) == 0
+
+
+@pytest.mark.parametrize("body", TOO_DEEP_BODIES)
+def test_register_gives_422_and_saves_nothing_when_body_has_more_than_100_levels(
+    body: str, client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    # Act
+    response = send_text(client, "register", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    assert count_users(session_factory) == 0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [b'"\xff"', b"1" * 4301, b"[" * 100_000 + b"]" * 100_000],
+    ids=["not utf-8", "integer of 4301 digits", "too many nested levels"],
+)
+def test_register_gives_400_when_json_body_cannot_be_read(value: bytes, client: TestClient) -> None:
+    # Act
+    response = client.post(
+        "/api/auth/register",
+        headers={"Content-Type": "application/json"},
+        content=b'{"username": "alice", "password": "Bluetrain!", "x": ' + value + b"}",
+    )
+
+    # Assert
+    assert response.status_code == 400
+    assert response.json() == {"detail": "There was an error parsing the body"}
+
+
+def test_register_accepts_an_integer_of_4300_digits_in_an_unused_field(client: TestClient) -> None:
+    # Act
+    response = send_text(
+        client,
+        "register",
+        '{"username": "alice", "password": "Bluetrain!", "x": ' + "1" * 4300 + "}",
+    )
+
+    # Assert
+    assert response.status_code == 201
+
+
+def test_register_gives_422_when_body_is_not_valid_json(client: TestClient) -> None:
+    # Act
+    response = send_text(client, "register", '{"username": "alice"')
+
+    # Assert
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "json_invalid"
+
+
 def test_login_returns_a_token_when_registered_username_is_typed_in_another_case(
     client: TestClient,
 ) -> None:
@@ -194,6 +312,20 @@ def test_login_works_when_accent_is_encoded_in_another_way(
 
     # Assert
     assert response.status_code == 200
+
+
+def test_login_works_when_the_registered_emoji_was_sent_as_a_surrogate_pair(
+    client: TestClient,
+) -> None:
+    # Act
+    registered = send_text(
+        client, "register", r'{"username": "Alice", "password": "Bluetrain\ud83c\udfb5"}'
+    )
+    logged_in = log_in(client, "Alice", "Bluetrain🎵")
+
+    # Assert
+    assert registered.status_code == 201
+    assert logged_in.status_code == 200
 
 
 def test_login_works_for_a_user_of_the_factory(
@@ -246,6 +378,104 @@ def test_login_gives_422_when_a_field_is_missing_or_not_text(
 
     # Assert
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("body", UNWRITABLE_BODIES)
+def test_login_gives_422_when_body_has_a_value_json_cannot_repeat(
+    body: str, client: TestClient, create_user: Callable[..., User]
+) -> None:
+    # Arrange
+    create_user(username="alice")
+
+    # Act
+    response = send_text(client, "login", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+@pytest.mark.parametrize("body", TOO_DEEP_BODIES)
+def test_login_gives_422_when_body_has_more_than_100_levels(
+    body: str, client: TestClient, create_user: Callable[..., User]
+) -> None:
+    # Arrange
+    create_user(username="alice")
+
+    # Act
+    response = send_text(client, "login", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+def test_login_works_when_body_has_100_levels(
+    client: TestClient, create_user: Callable[..., User], user_password: str
+) -> None:
+    # Arrange
+    create_user(username="alice")
+    nested = "[" * 99 + "]" * 99
+    body = f'{{"username": "alice", "password": "{user_password}", "x": {nested}}}'
+
+    # Act
+    response = send_text(client, "login", body)
+
+    # Assert
+    assert response.status_code == 200
+
+
+# Without HTTP, because the JSON parser stops at a depth that depends on the system, just above the
+# one where json.dumps fails.
+def test_login_request_is_refused_when_body_is_too_deep_for_json_dumps() -> None:
+    # Arrange
+    nested: list[object] = []
+    for _ in range(100_000):
+        nested = [nested]
+    body = {"username": "alice", "password": PASSWORD, "x": nested}
+
+    # Act
+    with pytest.raises(ValidationError) as error:
+        LoginRequest.model_validate(body)
+
+    # Assert
+    assert error.value.errors()[0]["type"] == "model_type"
+
+
+def test_login_gives_422_when_body_is_a_form(client: TestClient) -> None:
+    # Act
+    response = client.post("/api/auth/login", data={"username": "Alice", "password": PASSWORD})
+
+    # Assert
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("body", [b"\xff", b"\xed\xa0\x80"], ids=["not utf-8", "raw surrogate"])
+def test_login_gives_422_when_body_is_neither_json_nor_text(
+    body: bytes, client: TestClient
+) -> None:
+    # Act
+    response = client.post("/api/auth/login", headers={"Content-Type": "text/plain"}, content=body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+def test_login_does_not_count_a_body_refused_with_422(
+    client: TestClient, create_user: Callable[..., User], user_password: str
+) -> None:
+    # Arrange
+    create_user(username="alice")
+    body = r'{"username": "alice", "password": "Wrongtrain!\ud800"}'
+
+    # Act
+    refused = [send_text(client, "login", body) for _ in range(MAX_FAILURES)]
+    allowed = log_in(client, "alice", user_password)
+
+    # Assert
+    assert [response.status_code for response in refused] == [422] * 10
+    assert allowed.status_code == 200
 
 
 def test_login_gives_429_until_the_window_ends_when_ten_logins_have_failed(

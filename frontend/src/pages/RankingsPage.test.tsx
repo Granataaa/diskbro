@@ -136,6 +136,10 @@ function menu(name: string) {
   return screen.getByRole("combobox", { name });
 }
 
+function queryMenu(name: string) {
+  return screen.queryByRole("combobox", { name });
+}
+
 function optionsOf(name: string) {
   return within(menu(name))
     .getAllByRole("option")
@@ -181,7 +185,7 @@ afterEach(() => {
 });
 
 describe("controls", () => {
-  it("have a heading, labels and the values in use", async () => {
+  it("have a heading, Genre and Period menus, and hide year menus by default", async () => {
     stubApi();
 
     renderApp("/rankings");
@@ -189,18 +193,51 @@ describe("controls", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Rankings" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "Jazz" })).toBeInTheDocument();
     expect(optionsOf("Genre")).toEqual(["All", "Electronic", "Jazz"]);
-    expect(optionsOf("From year")).toEqual(["All", "1997", "1959"]);
-    expect(optionsOf("To year")).toEqual(["All", "1997", "1959"]);
+    expect(optionsOf("Period")).toEqual(["All time", "Year", "Decade", "Year range"]);
+    expect(menu("Period")).toHaveValue("all");
+    expect(queryMenu("Year")).not.toBeInTheDocument();
+    expect(queryMenu("Decade")).not.toBeInTheDocument();
+    expect(queryMenu("From year")).not.toBeInTheDocument();
+    expect(queryMenu("To year")).not.toBeInTheDocument();
     expect(queryButton("Clear filters")).not.toBeInTheDocument();
   });
 
-  it("show the filters of the address, which are the ones requested", async () => {
+  it("infers Year mode from a direct equal-year address and requests those years", async () => {
+    const fetchMock = stubApi();
+
+    renderApp("/rankings?year_from=1997&year_to=1997");
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("year");
+    expect(menu("Year")).toHaveValue("1997");
+    expect(optionsOf("Year")).toEqual(["All", "1997", "1959"]);
+    expect(rankingRequests(fetchMock)).toEqual([
+      "/api/rankings?year_from=1997&year_to=1997&page=1",
+    ]);
+  });
+
+  it("infers Decade mode from a direct decade address and requests those years", async () => {
+    const fetchMock = stubApi();
+
+    renderApp("/rankings?year_from=1990&year_to=1999");
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("decade");
+    expect(menu("Decade")).toHaveValue("1990s");
+    expect(optionsOf("Decade")).toEqual(["All", "1990s", "1950s"]);
+    expect(rankingRequests(fetchMock)).toEqual([
+      "/api/rankings?year_from=1990&year_to=1999&page=1",
+    ]);
+  });
+
+  it("infers Year range mode from a direct custom range address", async () => {
     const fetchMock = stubApi();
 
     renderApp("/rankings?genre=Jazz&year_from=1959&year_to=1997&page=2");
 
     expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
     expect(menu("Genre")).toHaveValue("Jazz");
+    expect(menu("Period")).toHaveValue("range");
     expect(menu("From year")).toHaveValue("1959");
     expect(menu("To year")).toHaveValue("1997");
     expect(rankingRequests(fetchMock)).toEqual([
@@ -208,10 +245,24 @@ describe("controls", () => {
     ]);
   });
 
+  it.each([
+    ["/rankings?year_from=1959", "1959", ""],
+    ["/rankings?year_to=1997", "", "1997"],
+  ])("infers Year range mode from a single-bound address %s", async (path, from, to) => {
+    stubApi();
+
+    renderApp(path);
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("range");
+    expect(menu("From year")).toHaveValue(from);
+    expect(menu("To year")).toHaveValue(to);
+  });
+
   it("has only All in a menu whose values cannot be loaded", async () => {
     stubApi({ "/api/genres": serverError, "/api/years": serverError });
 
-    renderApp("/rankings");
+    renderApp("/rankings?period=range");
     await waitForRetries();
 
     expect(optionsOf("Genre")).toEqual(["All"]);
@@ -235,6 +286,18 @@ describe("controls", () => {
     expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
   });
 
+  it("keeps a URL decade selected when the years cannot be loaded", async () => {
+    stubApi({ "/api/years": serverError });
+
+    renderApp("/rankings?year_from=1990&year_to=1999");
+    await waitForRetries();
+
+    expect(menu("Period")).toHaveValue("decade");
+    expect(optionsOf("Decade")).toEqual(["All", "1990s"]);
+    expect(menu("Decade")).toHaveValue("1990s");
+    expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
+  });
+
   it("shows a genre that no album has as selected", async () => {
     stubApi({ "/api/rankings?genre=jazz&page=1": rankings([]) });
 
@@ -255,28 +318,171 @@ describe("controls", () => {
     renderApp(path);
 
     expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
-    expect(menu("From year")).toHaveValue("");
-    expect(menu("To year")).toHaveValue("");
+    expect(menu("Period")).toHaveValue("all");
+    expect(queryMenu("From year")).not.toBeInTheDocument();
+    expect(rankingRequests(fetchMock)).toEqual(["/api/rankings?page=1"]);
+  });
+
+  it("does not show Clear filters or send period to the API when only a period mode is open", async () => {
+    const fetchMock = stubApi();
+
+    renderApp("/rankings?period=year");
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("year");
+    expect(menu("Year")).toHaveValue("");
+    expect(queryButton("Clear filters")).not.toBeInTheDocument();
     expect(rankingRequests(fetchMock)).toEqual(["/api/rankings?page=1"]);
   });
 });
 
 describe("filters", () => {
+  it("updates the list when the Genre menu changes", async () => {
+    stubApi({ "/api/rankings?genre=Jazz&page=1": rankings([KIND_OF_BLUE_RANKED]) });
+    const user = renderApp("/rankings");
+    await screen.findByText("Homogenic");
+    await within(menu("Genre")).findByRole("option", { name: "Jazz" });
+
+    await user.selectOptions(menu("Genre"), "Jazz");
+
+    await vi.waitFor(() => expect(screen.queryByText("Homogenic")).not.toBeInTheDocument());
+    expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Genre")).toHaveValue("Jazz");
+  });
+
+  it("filters by a single year in Year mode", async () => {
+    const fetchMock = stubApi({
+      "/api/rankings?year_from=1959&year_to=1959&page=1": rankings([KIND_OF_BLUE_RANKED]),
+    });
+    const user = renderApp("/rankings");
+    await screen.findByText("Homogenic");
+    await user.selectOptions(menu("Period"), "year");
+    await within(menu("Year")).findByRole("option", { name: "1959" });
+
+    await user.selectOptions(menu("Year"), "1959");
+
+    await vi.waitFor(() => expect(screen.queryByText("Homogenic")).not.toBeInTheDocument());
+    expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
+    expect(address()).toBe("/rankings?period=year&year_from=1959&year_to=1959");
+    expect(rankingRequests(fetchMock)).toContain(
+      "/api/rankings?year_from=1959&year_to=1959&page=1",
+    );
+  });
+
+  it("keeps Year mode open when Year is cleared to All", async () => {
+    stubApi({
+      "/api/rankings?year_from=1959&year_to=1959&page=1": rankings([KIND_OF_BLUE_RANKED]),
+    });
+    const user = renderApp("/rankings?period=year&year_from=1959&year_to=1959");
+    await screen.findByText("Kind of Blue");
+
+    await user.selectOptions(menu("Year"), "All");
+
+    expect(await screen.findByText("Homogenic")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("year");
+    expect(menu("Year")).toHaveValue("");
+    expect(address()).toBe("/rankings?period=year");
+  });
+
+  it("filters by a decade in Decade mode", async () => {
+    const fetchMock = stubApi({
+      "/api/rankings?year_from=1990&year_to=1999&page=1": rankings([HOMOGENIC_RANKED]),
+    });
+    const user = renderApp("/rankings");
+    await screen.findByText("Kind of Blue");
+    await user.selectOptions(menu("Period"), "decade");
+    await within(menu("Decade")).findByRole("option", { name: "1990s" });
+    expect(optionsOf("Decade")).toEqual(["All", "1990s", "1950s"]);
+
+    await user.selectOptions(menu("Decade"), "1990s");
+
+    await vi.waitFor(() => expect(screen.queryByText("Kind of Blue")).not.toBeInTheDocument());
+    expect(screen.getByText("Homogenic")).toBeInTheDocument();
+    expect(address()).toBe("/rankings?period=decade&year_from=1990&year_to=1999");
+    expect(rankingRequests(fetchMock)).toContain(
+      "/api/rankings?year_from=1990&year_to=1999&page=1",
+    );
+  });
+
+  it("keeps Decade mode open when Decade is cleared to All", async () => {
+    stubApi({
+      "/api/rankings?year_from=1990&year_to=1999&page=1": rankings([HOMOGENIC_RANKED]),
+    });
+    const user = renderApp("/rankings?period=decade&year_from=1990&year_to=1999");
+    await screen.findByText("Homogenic");
+
+    await user.selectOptions(menu("Decade"), "All");
+
+    expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("decade");
+    expect(menu("Decade")).toHaveValue("");
+    expect(address()).toBe("/rankings?period=decade");
+  });
+
   it.each([
-    ["Genre", "Jazz", "/api/rankings?genre=Jazz&page=1"],
     ["From year", "1959", "/api/rankings?year_from=1959&page=1"],
     ["To year", "1997", "/api/rankings?year_to=1997&page=1"],
-  ])("updates the list when the %s menu changes", async (name, value, url) => {
+  ])("updates the list in Year range mode when %s changes", async (name, value, url) => {
     stubApi({ [url]: rankings([KIND_OF_BLUE_RANKED]) });
     const user = renderApp("/rankings");
     await screen.findByText("Homogenic");
+    await user.selectOptions(menu("Period"), "range");
     await within(menu(name)).findByRole("option", { name: value });
 
     await user.selectOptions(menu(name), value);
 
     await vi.waitFor(() => expect(screen.queryByText("Homogenic")).not.toBeInTheDocument());
     expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("range");
     expect(menu(name)).toHaveValue(value);
+  });
+
+  it.each([
+    ["1990", "1999"],
+    ["1997", "1997"],
+  ])("stays in Year range mode when choosing %s to %s", async (from, to) => {
+    stubApi({ "/api/years": json([1999, 1997, 1990, 1959]) });
+    const user = renderApp("/rankings?period=range");
+    await within(menu("From year")).findByRole("option", { name: from });
+
+    await user.selectOptions(menu("From year"), from);
+    await user.selectOptions(menu("To year"), to);
+
+    expect(menu("Period")).toHaveValue("range");
+    expect(menu("From year")).toHaveValue(from);
+    expect(menu("To year")).toHaveValue(to);
+    expect(address()).toBe(`/rankings?period=range&year_from=${from}&year_to=${to}`);
+  });
+
+  it("clears previous year bounds and page when switching Period mode", async () => {
+    stubApi();
+    const user = renderApp("/rankings?genre=Jazz&period=year&year_from=1959&year_to=1959&page=2");
+
+    await user.selectOptions(menu("Period"), "decade");
+
+    expect(menu("Period")).toHaveValue("decade");
+    expect(menu("Decade")).toHaveValue("");
+    expect(address()).toBe("/rankings?genre=Jazz&period=decade");
+  });
+
+  it("removes period and year bounds when switching back to All time", async () => {
+    stubApi();
+    const user = renderApp("/rankings?genre=Jazz&period=decade&year_from=1990&year_to=1999");
+
+    await user.selectOptions(menu("Period"), "all");
+
+    expect(menu("Period")).toHaveValue("all");
+    expect(queryMenu("Decade")).not.toBeInTheDocument();
+    expect(address()).toBe("/rankings?genre=Jazz");
+  });
+
+  it("keeps the current page when opening a Period mode without active year bounds", async () => {
+    stubApi();
+    const user = renderApp("/rankings?genre=Jazz&page=2");
+
+    await user.selectOptions(menu("Period"), "year");
+
+    expect(address()).toBe("/rankings?genre=Jazz&page=2&period=year");
   });
 
   it("opens the first page when a filter changes, and keeps the other values", async () => {
@@ -286,7 +492,7 @@ describe("filters", () => {
 
     await user.selectOptions(menu("To year"), "1997");
 
-    expect(address()).toBe("/rankings?genre=Jazz&year_from=1959&year_to=1997");
+    expect(address()).toBe("/rankings?genre=Jazz&year_from=1959&period=range&year_to=1997");
   });
 
   it("removes a filter from the address when All is chosen", async () => {
@@ -306,40 +512,52 @@ describe("filters", () => {
     renderApp("/rankings?year_from=1997&year_to=1959");
 
     expect(await screen.findByText("No albums found")).toBeInTheDocument();
+    expect(menu("Period")).toHaveValue("range");
     expect(rankingRequests(fetchMock)).toEqual([
       "/api/rankings?year_from=1997&year_to=1959&page=1",
     ]);
   });
 
-  it("empties every control with Clear filters", async () => {
+  it("empties every control and resets Period to All time with Clear filters", async () => {
     stubApi();
-    const user = renderApp("/rankings?genre=Jazz&year_from=1959&year_to=1997&page=2");
+    const user = renderApp("/rankings?genre=Jazz&period=range&year_from=1959&year_to=1997&page=2");
 
     await user.click(button("Clear filters"));
 
     expect(menu("Genre")).toHaveValue("");
-    expect(menu("From year")).toHaveValue("");
-    expect(menu("To year")).toHaveValue("");
+    expect(menu("Period")).toHaveValue("all");
+    expect(queryMenu("From year")).not.toBeInTheDocument();
+    expect(queryMenu("To year")).not.toBeInTheDocument();
     expect(address()).toBe("/rankings");
     expect(queryButton("Clear filters")).not.toBeInTheDocument();
   });
 
-  it("empties every control and lists every album when Rankings is clicked", async () => {
-    stubApi({ "/api/rankings?genre=Jazz&page=1": rankings([KIND_OF_BLUE_RANKED]) });
-    const user = renderApp("/rankings?genre=Jazz");
+  it("empties every control and resets Period when Rankings is clicked", async () => {
+    stubApi({
+      "/api/rankings?genre=Jazz&year_from=1959&year_to=1959&page=1": rankings([
+        KIND_OF_BLUE_RANKED,
+      ]),
+    });
+    const user = renderApp("/rankings?genre=Jazz&period=year&year_from=1959&year_to=1959");
     await screen.findByText("Kind of Blue");
 
     await user.click(screen.getByRole("link", { name: "Rankings" }));
 
     expect(await screen.findByText("Homogenic")).toBeInTheDocument();
     expect(menu("Genre")).toHaveValue("");
+    expect(menu("Period")).toHaveValue("all");
+    expect(queryMenu("Year")).not.toBeInTheDocument();
   });
 });
 
 describe("the Back button", () => {
-  it("shows the same filters and list after an album", async () => {
-    stubApi({ "/api/rankings?genre=Jazz&page=1": rankings([KIND_OF_BLUE_RANKED]) });
-    const user = renderApp("/rankings?genre=Jazz");
+  it("shows the same filters, Period mode and list after an album", async () => {
+    stubApi({
+      "/api/rankings?genre=Jazz&year_from=1950&year_to=1959&page=1": rankings([
+        KIND_OF_BLUE_RANKED,
+      ]),
+    });
+    const user = renderApp("/rankings?genre=Jazz&period=decade&year_from=1950&year_to=1959");
     await user.click(await screen.findByRole("link", { name: /Kind of Blue/ }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Kind of Blue" }),
@@ -349,8 +567,22 @@ describe("the Back button", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Rankings" })).toBeInTheDocument();
     expect(menu("Genre")).toHaveValue("Jazz");
+    expect(menu("Period")).toHaveValue("decade");
+    expect(menu("Decade")).toHaveValue("1950s");
     expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
     expect(screen.queryByText("Homogenic")).not.toBeInTheDocument();
+  });
+
+  it("restores the previous Period mode and value", async () => {
+    stubApi();
+    const user = renderApp("/rankings?period=year&year_from=1959&year_to=1959");
+    await user.selectOptions(menu("Period"), "decade");
+    expect(menu("Period")).toHaveValue("decade");
+
+    await goBack(user);
+
+    expect(menu("Period")).toHaveValue("year");
+    expect(menu("Year")).toHaveValue("1959");
   });
 
   it("restores the filter before the last one", async () => {
@@ -365,15 +597,17 @@ describe("the Back button", () => {
     expect(menu("Genre")).toHaveValue("Jazz");
   });
 
-  it("restores the filters after Clear filters", async () => {
+  it("restores the filters and Period mode after Clear filters", async () => {
     stubApi();
-    const user = renderApp("/rankings?genre=Jazz&year_from=1959");
+    const user = renderApp("/rankings?genre=Jazz&period=range&year_from=1959");
     await user.click(button("Clear filters"));
     expect(menu("Genre")).toHaveValue("");
+    expect(menu("Period")).toHaveValue("all");
 
     await goBack(user);
 
     expect(menu("Genre")).toHaveValue("Jazz");
+    expect(menu("Period")).toHaveValue("range");
     expect(menu("From year")).toHaveValue("1959");
   });
 });

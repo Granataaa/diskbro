@@ -45,10 +45,9 @@ router's own prefix leaves out `/api`.
   500. Limit a body's integer in the schema; catch an id or a filter in the repository, as
   `get_album` and `find_albums` do. For a large `page`, return before the query when the offset is
   past the total, as `find_albums` does: `total` must stay right.
-- **`NaN` or `1e400` in a JSON body**: Python accepts them, then the 422 that repeats them crashes
-  into a 500. Give each new request body a `mode="before"` validator that replaces the whole body
-  with its text when it contains one, shared from one module in `backend/schemas/`. Do not reuse the
-  one of `RatingRequest`: it replaces only the number, which a text field would save as `"nan"`.
+- **`NaN`, `1e400` or half a surrogate pair (`"\ud800"`) in a JSON body**: Python accepts them, then
+  the 422 that repeats them crashes into a 500. A request body inherits `RequestBody`
+  (`backend/schemas/request_body.py`), not `BaseModel`: it refuses them.
 - **Check, then save**: two requests at the same moment both pass the check. Let the database
   decide: a constraint and `IntegrityError` on a new table (`register_user`), or the check and the
   write in one statement (`save_rating`). A constraint added to an existing table never reaches the

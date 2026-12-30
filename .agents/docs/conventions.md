@@ -39,6 +39,8 @@
   that no test reaches the real API or really waits.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
   helper. `monkeypatch` is for environment variables and the working directory.
+- Never name a parameter or fixture of a unit test `page`, `context`, `new_context`, `browser`,
+  `browser_type` or `browser_name`: `pytest-playwright` would run the test once per browser.
 
 ## Frontend
 
@@ -64,6 +66,8 @@
 - Scenarios go in `e2e/features/<feature>.feature`, their steps in `e2e/test_<feature>.py`, which
   loads the file with `scenarios(...)`: a `.feature` file that no module loads never runs, and
   nothing warns about it. Steps and fixtures used by several features go in `e2e/conftest.py`.
+- A step's text says exactly what the step checks, limits included: one that sees only the first
+  page of a list says "is on the first page of the catalogue", not "is in the catalogue".
 - The rules on test names and `# Arrange` / `# Act` / `# Assert` in "Python tests" do not apply:
   pytest-bdd makes the test functions. Step functions have a docstring, like all others.
 - Each scenario, in each browser, starts with a new app that holds only the seed data and no users,

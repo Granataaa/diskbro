@@ -18,7 +18,7 @@ def check_heading(page: Page, heading: str) -> None:
     expect(page.get_by_role("heading", level=1, name=heading, exact=True)).to_be_visible()
 
 
-@then(parsers.parse('the album "{title}" by "{artist}" is in the catalogue'))
+@then(parsers.parse('the album "{title}" by "{artist}" is on the first page of the catalogue'))
 def check_album(page: Page, title: str, artist: str) -> None:
-    """Check that the catalogue shows the album, as a link with its title and artist."""
+    """Check that the first page shows the album, as a link with its title and artist."""
     expect(page.get_by_role("link", name=f"{title} {artist}")).to_be_visible()

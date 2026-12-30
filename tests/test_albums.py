@@ -234,23 +234,23 @@ def test_albums_match_every_filter(
 
 
 @pytest.mark.parametrize(
-    ("page", "expected"), [(1, ["A", "B"]), (2, ["C", "D"]), (3, ["E"]), (4, [])]
+    ("page_number", "expected"), [(1, ["A", "B"]), (2, ["C", "D"]), (3, ["E"]), (4, [])]
 )
 def test_albums_are_split_into_pages(
-    client: TestClient, create_album: Callable[..., Album], page: int, expected: list[str]
+    client: TestClient, create_album: Callable[..., Album], page_number: int, expected: list[str]
 ) -> None:
     # Arrange
     for title in "ABCDE":
         create_album(title=title)
 
     # Act
-    response = client.get("/api/albums", params={"page": page, "page_size": 2})
+    response = client.get("/api/albums", params={"page": page_number, "page_size": 2})
 
     # Assert
     assert response.status_code == 200
     assert titles(response) == expected
     assert response.json()["total"] == 5
-    assert response.json()["page"] == page
+    assert response.json()["page"] == page_number
     assert response.json()["page_size"] == 2
 
 

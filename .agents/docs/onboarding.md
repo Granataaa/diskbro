@@ -26,6 +26,11 @@ mkdir -p .claude/skills && ln -s ../../.agents/skills/<name> .claude/skills/<nam
 
 A Claude-only skill can live directly in `.claude/skills/<name>/`.
 
+## Pointing to code to copy
+
+When a doc or skill says to copy existing code, say in which cases that code works, and check it
+against the next tasks that will follow that doc or skill.
+
 ## Hooking up an agent
 
 - **Claude Code** (v2.1.277+) reads `AGENTS.md` itself. A `CLAUDE.md`, `.claude/CLAUDE.md` or

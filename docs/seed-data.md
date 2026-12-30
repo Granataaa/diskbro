@@ -85,13 +85,13 @@ A database that already has albums does not need the file: the app does not read
 **To load a changed seed file**: later changes to the file do not reach a database that already has albums. To reload a local database:
 
 1. Stop the app.
-2. Delete `diskbro.db`. This also deletes its users.
+2. Delete `diskbro.db`. This also deletes its users and ratings.
 3. If `DISKBRO_SECRET_KEY` is set, change it. User ids restart from 1, so an old token would log in as someone else (see [Architecture](../.agents/docs/architecture.md)).
 4. Start the app.
 
 **To start without the seed**: set `DISKBRO_LOAD_SEED_DATA=false` in the environment or in `.env`.
 
-**With several server processes** on a database with no albums, new or not, processes that start together can fail, because they all try to create the same tables or save the same albums. Start one first, and the others once it is running.
+**With several server processes** on a database with no albums, new or not, processes that start together can fail, because they all try to create the same tables or save the same albums. The same can happen on any database, even one with albums, at the first start after an update that adds a table. In both cases, start one first, and the others once it is running.
 `uvicorn --workers` starts them all together: start the app once without that option, stop it, then start it with `--workers`.
 
 ## How the script converts Discogs data
@@ -113,7 +113,7 @@ A database that already has albums does not need the file: the app does not read
 ## Covers
 
 Discogs signs the cover addresses, and they open without a token.
-We do not know if they expire. If they do, a new run of the script gives new ones. A database that already has albums must then be [reloaded](#loading-into-the-database) too, which deletes its users.
+We do not know if they expire. If they do, a new run of the script gives new ones. A database that already has albums must then be [reloaded](#loading-into-the-database) too, which deletes its users and ratings.
 Pages that show a cover should have a fallback image for when it does not load.
 
 ## Run the script

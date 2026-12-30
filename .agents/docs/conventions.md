@@ -32,8 +32,9 @@
 - Tests that need data use the shared fixtures in `tests/conftest.py`: `session_factory` to open
   database sessions, and `create_album` to save fake albums, with any field given by name, e.g.
   `create_album(year=1959)`. `create_user` does the same for users, whose password is the
-  `user_password` fixture, so a test can log in as them. Tests of a model itself build it directly,
-  e.g. `Album(...)`.
+  `user_password` fixture, so a test can log in as them. `create_rating` does the same for ratings,
+  each of a new album by a new user unless `album_id` or `user_id` is given. Tests of a model itself
+  build it directly, e.g. `Album(...)`.
 - Tests that involve Discogs use the `discogs` and `sleep` fixtures from `tests/conftest.py`, so
   that no test reaches the real API or really waits.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
@@ -44,7 +45,8 @@
 - All API calls go through `apiRequest` in `frontend/src/api/client.ts`.
 - Pages load data with TanStack Query.
 - A page that requires a login goes inside `RequireLogin` in `App.tsx`. The login state comes from
-  `useIsLoggedIn` and `useCurrentUser`.
+  `useIsLoggedIn` and `useCurrentUser`. A component that keeps something of the user in its state
+  uses `useToken` in its `key`, to start again when the user changes.
 - Query keys of the logged-in user's own data start with `["users", "me"]`: `App.tsx` drops them at
   logout.
 - Forms send with `useSubmit` (`frontend/src/hooks/useSubmit.ts`), not with TanStack Query's

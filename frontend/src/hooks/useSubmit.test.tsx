@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { useSubmit } from "./useSubmit";
@@ -51,4 +51,14 @@ it("can send again after an error, which is then forgotten", async () => {
   expect(screen.queryByText("No answer")).not.toBeInTheDocument();
   await vi.waitFor(() => expect(sendButton()).toHaveAttribute("aria-disabled", "false"));
   expect(action).toHaveBeenCalledTimes(2);
+});
+
+it("passes the value given to submit on to the action", async () => {
+  const action = vi.fn<(score: number | null) => Promise<void>>().mockResolvedValue();
+  const { result } = renderHook(() => useSubmit(action));
+
+  act(() => result.current.submit(4.5));
+  await vi.waitFor(() => expect(result.current.isSending).toBe(false));
+
+  expect(action).toHaveBeenCalledExactlyOnceWith(4.5);
 });

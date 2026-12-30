@@ -1,14 +1,15 @@
 """Tests of the shared fixtures: the app of the client and the fake data."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.models import Album, Track, User
+from backend.models import Album, Rating, Track, User
 
 
 def test_client_app_starts_with_no_albums(client: TestClient) -> None:
@@ -159,3 +160,65 @@ def test_create_user_gives_different_usernames_when_called_twice(
     # Assert
     assert first.id != second.id
     assert first.username.casefold() != second.username.casefold()
+
+
+def test_create_rating_saves_rating_of_new_album_and_user_when_called_without_arguments(
+    create_rating: Callable[..., Rating], session_factory: sessionmaker[Session]
+) -> None:
+    # Act
+    rating = create_rating()
+
+    # Assert
+    with session_factory() as session:
+        saved = session.get_one(Rating, (rating.album_id, rating.user_id))
+        album = session.get(Album, rating.album_id)
+        user = session.get(User, rating.user_id)
+    assert saved.score == 4.0
+    assert saved.rated_at == datetime(2026, 1, 15, 12, 30)
+    assert album is not None
+    assert user is not None
+
+
+def test_create_rating_saves_every_field_when_all_are_given(
+    create_rating: Callable[..., Rating],
+    create_album: Callable[..., Album],
+    create_user: Callable[..., User],
+    session_factory: sessionmaker[Session],
+) -> None:
+    # Arrange
+    album = create_album()
+    user = create_user()
+
+    # Act
+    create_rating(
+        album_id=album.id,
+        user_id=user.id,
+        score=2.5,
+        rated_at=datetime(2025, 6, 1, 8, 0, tzinfo=UTC),
+    )
+
+    # Assert
+    with session_factory() as session:
+        saved = session.get_one(Rating, (album.id, user.id))
+        album_count = session.scalar(select(func.count()).select_from(Album))
+        user_count = session.scalar(select(func.count()).select_from(User))
+    assert saved.score == 2.5
+    assert saved.rated_at == datetime(2025, 6, 1, 8, 0)
+    assert album_count == 1
+    assert user_count == 1
+
+
+def test_create_rating_gives_different_users_when_called_twice_for_the_same_album(
+    create_rating: Callable[..., Rating], create_album: Callable[..., Album]
+) -> None:
+    # Arrange
+    album = create_album()
+
+    # Act
+    first = create_rating(album_id=album.id)
+    second = create_rating(album_id=album.id)
+
+    # Assert
+    assert first.album_id == album.id
+    assert second.album_id == album.id
+    assert first.user_id != second.user_id

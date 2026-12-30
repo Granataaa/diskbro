@@ -5,6 +5,7 @@ import { Link, NavigationType, useNavigationType, useParams } from "react-router
 import { type AlbumDetail, albumQueryOptions, type Track } from "../api/albums";
 import { AlbumCover } from "../components/AlbumCover";
 import { TryAgainButton } from "../components/TryAgainButton";
+import { MyRating } from "../rating/MyRating";
 
 const PAGE_HEADING = "text-2xl font-bold";
 const SECTION_HEADING = "text-lg font-bold";
@@ -84,6 +85,7 @@ function AlbumContent({ album }: { album: AlbumDetail }) {
         <section className="mt-8">
           <h2 className={SECTION_HEADING}>Rating</h2>
           <p className="mt-2">{ratingText(album)}</p>
+          <MyRating albumId={album.id} />
         </section>
         <section className="mt-8">
           <h2 className={SECTION_HEADING}>Tracklist</h2>

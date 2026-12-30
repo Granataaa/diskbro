@@ -24,6 +24,8 @@
     of HTTP.
   - Repository, `backend/repositories/`: queries; takes the `Session` first; may `flush`, never
     commits.
+  - Exception: the average rating, with its rounding, is calculated on the `Album` model
+    (`backend/models/album.py`), so that every query that loads an album has it.
 - The search by `q` and the A→Z order of titles and labels ignore capitals and accents with
   `search_key` (`backend/text.py`), also available in SQL as `func.search_key`. Exact filters and
   the duplicate check of `POST /api/albums` (#19) do not use it: they follow the
@@ -33,8 +35,9 @@
 - `DISKBRO_SECRET_KEY` (optional, at least 32 bytes) signs the tokens. Without it each start makes a
   random key, so a restart, `uvicorn --reload` included, logs everyone out. Set it when running
   several server processes, and change it with every new database: user ids restart from 1, so an
-  old token would log in as someone else. On a database with no albums, several processes must not
-  start together: see [Seed data](../../docs/seed-data.md#loading-into-the-database).
+  old token would log in as someone else. On a database with no albums, or at the first start
+  after an update that adds a table, several processes must not start together: see
+  [Seed data](../../docs/seed-data.md#loading-into-the-database).
 - Passwords are normalised to Unicode NFC, then hashed with Argon2, through `pwdlib`.
 - Failed logins are counted in memory, separately in each server process. The count is per user, not
   per client, so anyone who knows a username can lock its owner out of logging in by repeating wrong

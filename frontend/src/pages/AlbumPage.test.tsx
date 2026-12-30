@@ -223,7 +223,8 @@ describe("album", () => {
     await renderAlbum({ discogs_id: null });
 
     expect(screen.getByRole("main")).not.toHaveTextContent("Discogs");
-    expect(within(screen.getByRole("main")).queryByRole("link")).not.toBeInTheDocument();
+    const links = within(screen.getByRole("main")).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Log in to rate this album"]);
   });
 });
 

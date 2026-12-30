@@ -25,6 +25,7 @@ def open_catalogue(catalogue_page: CataloguePage) -> None:
 def check_heading(catalogue_page: CataloguePage, heading: str) -> None:
     """Check the main heading of the page."""
     expect(catalogue_page.heading).to_have_text(heading)
+    expect(catalogue_page.heading).to_be_visible()
 
 
 @then(parsers.parse('the album "{title}" by "{artist}" is on the first page of the catalogue'))

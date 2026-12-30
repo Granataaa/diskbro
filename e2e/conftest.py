@@ -1,4 +1,4 @@
-"""Shared fixtures: the real app on a temporary database, and browsers that reach only this app."""
+"""Shared fixtures: the real app on a temporary database, and browsers cut off from other sites."""
 
 import os
 import socket

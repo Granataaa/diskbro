@@ -69,7 +69,9 @@
 - Each scenario, in each browser, starts with a new app that holds only the seed data and no users,
   and with a logged-out browser. `page.goto("/")` opens that app; `page.request` calls its API.
 - Other sites are blocked, so covers show the `No cover` drawing. Pages must come from `page`,
-  `context` or `new_context`: one made from `browser` directly is not blocked.
+  `context` or `new_context`: one made from `browser` directly is not blocked. Other programs on
+  this computer are not blocked: use only relative addresses, such as `/login`, or a test could
+  change the developer's own database.
 - The tests use the build in `frontend/dist` and do not notice an old one: build again after a
   frontend change, or they test old code.
 - A new setting with a path inside the project (such as a data folder) gets a temporary value in the

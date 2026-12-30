@@ -40,6 +40,7 @@ uv run pytest e2e --no-cov                  # every scenario in both browsers
 
 Before pushing, run the backend tests, lint, format and type checks, and the frontend tests, lint,
 format and type checks, and build: CI runs the same on every pull request.
+CI does not run the E2E tests yet: after a change to the frontend or the API, run them too.
 
 ## Hard rules
 

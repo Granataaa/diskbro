@@ -1,10 +1,25 @@
 """Queries on the albums."""
 
+from dataclasses import dataclass
+
 from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from backend.models import Album
+from backend.models import Album, Rating
 from backend.text import search_key
+
+_SQLITE_MIN_INT = -(2**63)
+_SQLITE_MAX_INT = 2**63 - 1
+
+
+@dataclass(frozen=True, slots=True)
+class RatedAlbumStats:
+    """Rating totals of one rated album, used to score and sort the rankings."""
+
+    album_id: int
+    title: str
+    rating_count: int
+    rating_sum: float
 
 
 def get_album(session: Session, album_id: int) -> Album | None:
@@ -96,3 +111,51 @@ def add_albums(session: Session, albums: list[Album]) -> None:
     """Add the albums and flush, so that an album that cannot be saved fails here."""
     session.add_all(albums)
     session.flush()
+
+
+def list_rated_album_stats(
+    session: Session,
+    *,
+    genre: str | None,
+    year_from: int | None,
+    year_to: int | None,
+) -> list[RatedAlbumStats]:
+    """Return rating totals of every rated album matching the filters."""
+    if year_from is not None and year_to is not None and year_from > year_to:
+        return []
+    if year_from is not None and year_from > _SQLITE_MAX_INT:
+        return []
+    if year_to is not None and year_to < _SQLITE_MIN_INT:
+        return []
+
+    conditions: list[ColumnElement[bool]] = []
+    if genre is not None:
+        conditions.append(Album.has_genre(genre))
+    if year_from is not None:
+        conditions.append(Album.year >= max(year_from, _SQLITE_MIN_INT))
+    if year_to is not None:
+        conditions.append(Album.year <= min(year_to, _SQLITE_MAX_INT))
+
+    rows = session.execute(
+        select(Album.id, Album.title, func.count(Rating.score), func.total(Rating.score))
+        .join(Rating, Rating.album_id == Album.id)
+        .where(*conditions)
+        .group_by(Album.id)
+    ).all()
+    return [
+        RatedAlbumStats(
+            album_id=album_id,
+            title=title,
+            rating_count=int(rating_count),
+            rating_sum=float(rating_sum),
+        )
+        for album_id, title, rating_count, rating_sum in rows
+    ]
+
+
+def get_albums_by_ids(session: Session, album_ids: list[int]) -> dict[int, Album]:
+    """Return the albums with these ids, keyed by id."""
+    if not album_ids:
+        return {}
+    albums = session.scalars(select(Album).where(Album.id.in_(album_ids)))
+    return {album.id: album for album in albums}

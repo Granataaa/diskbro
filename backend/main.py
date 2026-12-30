@@ -10,6 +10,7 @@ from backend.api.albums import router as albums_router
 from backend.api.auth import router as auth_router
 from backend.api.filters import router as filters_router
 from backend.api.health import router as health_router
+from backend.api.rankings import router as rankings_router
 from backend.api.ratings import router as ratings_router
 from backend.api.users import router as users_router
 from backend.config import MIN_SECRET_KEY_BYTES, Settings
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_limiter = LoginLimiter()
     app.include_router(health_router, prefix="/api")
     app.include_router(albums_router, prefix="/api")
+    app.include_router(rankings_router, prefix="/api")
     app.include_router(ratings_router, prefix="/api")
     app.include_router(filters_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")

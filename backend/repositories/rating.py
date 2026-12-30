@@ -2,11 +2,19 @@
 
 from datetime import datetime
 
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from backend.models import Rating
+
+
+def get_rating_totals(session: Session) -> tuple[float, int]:
+    """Return the sum and count of every rating in the database."""
+    total_sum, total_count = session.execute(
+        select(func.total(Rating.score), func.count()).select_from(Rating)
+    ).one()
+    return float(total_sum), int(total_count)
 
 
 def get_rating(session: Session, album_id: int, user_id: int) -> Rating | None:

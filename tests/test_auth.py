@@ -209,6 +209,45 @@ def test_register_gives_422_and_saves_nothing_when_body_has_a_value_json_cannot_
     assert count_users(session_factory) == 0
 
 
+@pytest.mark.parametrize(
+    "value",
+    [b'"\xff"', b"1" * 4301, b"[" * 100_000 + b"]" * 100_000],
+    ids=["not utf-8", "integer of 4301 digits", "too many nested levels"],
+)
+def test_register_gives_400_when_json_body_cannot_be_read(value: bytes, client: TestClient) -> None:
+    # Act
+    response = client.post(
+        "/api/auth/register",
+        headers={"Content-Type": "application/json"},
+        content=b'{"username": "alice", "password": "Bluetrain!", "x": ' + value + b"}",
+    )
+
+    # Assert
+    assert response.status_code == 400
+    assert response.json() == {"detail": "There was an error parsing the body"}
+
+
+def test_register_accepts_an_integer_of_4300_digits_in_an_unused_field(client: TestClient) -> None:
+    # Act
+    response = send_text(
+        client,
+        "register",
+        '{"username": "alice", "password": "Bluetrain!", "x": ' + "1" * 4300 + "}",
+    )
+
+    # Assert
+    assert response.status_code == 201
+
+
+def test_register_gives_422_when_body_is_not_valid_json(client: TestClient) -> None:
+    # Act
+    response = send_text(client, "register", '{"username": "alice"')
+
+    # Assert
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "json_invalid"
+
+
 def test_login_returns_a_token_when_registered_username_is_typed_in_another_case(
     client: TestClient,
 ) -> None:

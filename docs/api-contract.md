@@ -78,6 +78,7 @@ Fixed `detail` texts:
 
 | Status | When | `detail` |
 |---|---|---|
+| 400 | JSON body that cannot be read (FastAPI default) | `"There was an error parsing the body"` |
 | 401 | Protected endpoint, token missing, invalid or expired (header `WWW-Authenticate: Bearer`) | `"Not authenticated"` |
 | 401 | Log in with a wrong username or password | `"Invalid username or password"` |
 | 404 | Album does not exist | `"Album not found"` |
@@ -96,6 +97,7 @@ Fixed `detail` texts:
 | 200 | OK |
 | 201 | Created |
 | 204 | Deleted, no body |
+| 400 | JSON body that cannot be read: bytes that cannot be decoded, an integer of more than 4,300 digits, or thousands of nested levels (how many depends on the operating system) |
 | 401 | Not logged in, or token missing, invalid or expired; also wrong credentials on log in |
 | 404 | Resource not found |
 | 409 | Conflict: username taken, duplicate album |
@@ -103,7 +105,7 @@ Fixed `detail` texts:
 | 429 | Too many failed logins |
 | 500 | Unexpected server error; plain-text body, not JSON |
 
-**No 400 is used.**
+**A 400 is only for a body that cannot be read.** Text that is not valid JSON, or that breaks an input rule, is a 422. A refused body with about 1,000 nested levels or more can give a 500 instead, because the 422 cannot repeat it.
 
 ### Pagination
 

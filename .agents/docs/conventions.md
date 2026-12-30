@@ -14,6 +14,8 @@
 - Every module and every non-test function has a docstring, one line when it fits.
 - Settings are environment variables prefixed `DISKBRO_`, declared in `backend/config.py`.
 - A route that requires a login declares `user: CurrentUserDep`, from `backend/api/dependencies.py`.
+- Adding or changing an endpoint: the
+  [`add-backend-endpoint`](../skills/add-backend-endpoint/SKILL.md) skill.
 
 ## Tests
 

@@ -132,14 +132,15 @@ def test_rankings_round_half_up_at_two_decimal_midpoint(
     create_album: Callable[..., Album],
     create_rating: Callable[..., Rating],
 ) -> None:
-    # Arrange: 26 ratings summing to 91.0 -> C = 3.5.
-    # Boundary album: (36.0 + 5 * 3.5) / (15 + 5) = 53.5 / 20 = 2.675 -> 2.68.
+    # Arrange: 27 ratings summing to 94.5 -> C = 3.5.
+    # Boundary album: (35.0 + 5 * 3.5) / (15 + 5) = 52.5 / 20 = 2.625 -> 2.63
+    # (even hundredths digit: fails under both ROUND_HALF_EVEN and Python's round()).
     boundary = create_album(title="Boundary")
     other = create_album(title="Other")
-    for score in [2.5] * 12 + [2.0] * 3:
+    for score in [2.5] * 10 + [2.0] * 5:
         create_rating(album_id=boundary.id, score=score)
-    for _ in range(11):
-        create_rating(album_id=other.id, score=5.0)
+    for score in [5.0] * 11 + [4.5]:
+        create_rating(album_id=other.id, score=score)
 
     # Act
     response = client.get("/api/rankings")
@@ -152,7 +153,7 @@ def test_rankings_round_half_up_at_two_decimal_midpoint(
         for item in items
     ] == [
         ("Other", 4.53, 5.0),
-        ("Boundary", 2.68, 2.4),
+        ("Boundary", 2.63, 2.3),
     ]
 
 

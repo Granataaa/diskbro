@@ -72,7 +72,7 @@ Every 422 has a `detail` list, one item per problem found:
 - Input rules checked outside the schema (e.g. the extra album rules of #19) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
-- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number with an exponent or decimals that is too large for a float, such as `1e400`) or half of a surrogate pair (e.g. `"\ud800"` alone) is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character.
+- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number with an exponent or decimals that is too large for a float, such as `1e400`), half of a surrogate pair (e.g. `"\ud800"` alone) or lists and objects nested more than 100 levels deep is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character. The body itself is the first level: `{"x": [1]}` has two. A body nested so deep that it cannot be read is a 400, see [Status codes](#status-codes).
 
 Fixed `detail` texts:
 
@@ -105,7 +105,7 @@ Fixed `detail` texts:
 | 429 | Too many failed logins |
 | 500 | Unexpected server error; plain-text body, not JSON |
 
-**A 400 is only for a body that cannot be read.** Text that is not valid JSON, or that breaks an input rule, is a 422. A refused body with about 1,000 nested levels or more can give a 500 instead, because the 422 cannot repeat it.
+**A 400 is only for a body that cannot be read.** Text that is not valid JSON, or that breaks an input rule, is a 422.
 
 ### Pagination
 

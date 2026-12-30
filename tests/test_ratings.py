@@ -387,6 +387,11 @@ def test_rating_is_saved_when_score_is_allowed(
         r'{"score": "\ud800"}',
         r'{"score": 4, "x": "\ud800"}',
         r'{"score": 4, "\ud800": 1}',
+        pytest.param(
+            '{"score": 4, "x": ' + "[" * 100 + "]" * 100 + "}",
+            id="101 levels in an unused field",
+        ),
+        pytest.param('{"score": ' + "[" * 1999 + "]" * 1999 + "}", id="2000 levels in score"),
     ],
 )
 def test_rating_gives_422_and_saves_nothing_when_body_is_not_valid(

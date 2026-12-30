@@ -6,11 +6,13 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from pydantic import ValidationError
 from pytest_mock import MockerFixture
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.models import User
+from backend.schemas.auth import LoginRequest
 from backend.services.login_limiter import MAX_FAILURES, WINDOW_SECONDS
 
 PASSWORD = "Bluetrain!"
@@ -34,6 +36,23 @@ UNWRITABLE_BODIES = [
     r'{"username": "alice", "password": "Bluetrain!", "x": "\ud800"}',
     r'{"username": "alice", "password": "Bluetrain!", "x": [{"y": "\udfb5"}]}',
     r'{"username": "alice", "password": "Bluetrain!", "\ud800": 1}',
+]
+
+# The body itself is one more level. The first would be valid without the extra field. The second
+# has fewer levels than the 3,000 that the JSON parser reads on Windows.
+TOO_DEEP_BODIES = [
+    pytest.param(
+        '{"username": "alice", "password": "Bluetrain!", "x": '
+        + '[1, {"y": ' * 50
+        + "1"
+        + "}]" * 50
+        + "}",
+        id="101 levels in an unused field",
+    ),
+    pytest.param(
+        '{"username": "alice", "x": ' + "[" * 1999 + "]" * 1999 + "}",
+        id="2000 levels and no password",
+    ),
 ]
 
 
@@ -209,6 +228,19 @@ def test_register_gives_422_and_saves_nothing_when_body_has_a_value_json_cannot_
     assert count_users(session_factory) == 0
 
 
+@pytest.mark.parametrize("body", TOO_DEEP_BODIES)
+def test_register_gives_422_and_saves_nothing_when_body_has_more_than_100_levels(
+    body: str, client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    # Act
+    response = send_text(client, "register", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    assert count_users(session_factory) == 0
+
+
 @pytest.mark.parametrize(
     "value",
     [b'"\xff"', b"1" * 4301, b"[" * 100_000 + b"]" * 100_000],
@@ -361,6 +393,53 @@ def test_login_gives_422_when_body_has_a_value_json_cannot_repeat(
     # Assert
     assert response.status_code == 422
     assert isinstance(response.json()["detail"], list)
+
+
+@pytest.mark.parametrize("body", TOO_DEEP_BODIES)
+def test_login_gives_422_when_body_has_more_than_100_levels(
+    body: str, client: TestClient, create_user: Callable[..., User]
+) -> None:
+    # Arrange
+    create_user(username="alice")
+
+    # Act
+    response = send_text(client, "login", body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+def test_login_works_when_body_has_100_levels(
+    client: TestClient, create_user: Callable[..., User], user_password: str
+) -> None:
+    # Arrange
+    create_user(username="alice")
+    nested = "[" * 99 + "]" * 99
+    body = f'{{"username": "alice", "password": "{user_password}", "x": {nested}}}'
+
+    # Act
+    response = send_text(client, "login", body)
+
+    # Assert
+    assert response.status_code == 200
+
+
+# Without HTTP, because the JSON parser stops at a depth that depends on the system, just above the
+# one where json.dumps fails.
+def test_login_request_is_refused_when_body_is_too_deep_for_json_dumps() -> None:
+    # Arrange
+    nested: list[object] = []
+    for _ in range(100_000):
+        nested = [nested]
+    body = {"username": "alice", "password": PASSWORD, "x": nested}
+
+    # Act
+    with pytest.raises(ValidationError) as error:
+        LoginRequest.model_validate(body)
+
+    # Assert
+    assert error.value.errors()[0]["type"] == "model_type"
 
 
 def test_login_gives_422_when_body_is_a_form(client: TestClient) -> None:

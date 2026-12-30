@@ -72,7 +72,7 @@ Every 422 has a `detail` list, one item per problem found:
 - Input rules checked outside the schema (e.g. the extra album rules of #19) build the same list items.
 - Duplicates are 409, not 422.
 - A non-integer path id (e.g. `/api/albums/abc`) is a 422 `int_parsing` error, not a 404.
-- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number too large for a float, such as `1e400`) or half of a surrogate pair (e.g. `"\ud800"` alone) is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character.
+- A request body that contains, anywhere in it, a non-finite number (`NaN`, `Infinity`, `-Infinity`, or a number with an exponent or decimals that is too large for a float, such as `1e400`) or half of a surrogate pair (e.g. `"\ud800"` alone) is a 422, even in a field that the endpoint does not use. A full pair, such as `"\ud83c\udfb5"` (`🎵`), is a normal character.
 
 Fixed `detail` texts:
 

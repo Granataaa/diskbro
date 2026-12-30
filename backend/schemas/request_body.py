@@ -19,9 +19,10 @@ class RequestBody(BaseModel):
 
         The text is always writable and is not an object, so every schema refuses it.
         """
-        # FastAPI does not parse a body sent without a JSON content type: the schema refuses it.
+        # FastAPI does not parse a body sent without a JSON content type. The 422 repeats it as
+        # text, so the bytes that are not UTF-8 are replaced.
         if isinstance(body, bytes):
-            return body
+            return body.decode(errors="replace")
         try:
             # The same options as FastAPI's JSON response.
             json.dumps(body, allow_nan=False, ensure_ascii=False).encode()

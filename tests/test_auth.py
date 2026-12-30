@@ -332,6 +332,18 @@ def test_login_gives_422_when_body_is_a_form(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("body", [b"\xff", b"\xed\xa0\x80"], ids=["not utf-8", "raw surrogate"])
+def test_login_gives_422_when_body_is_neither_json_nor_text(
+    body: bytes, client: TestClient
+) -> None:
+    # Act
+    response = client.post("/api/auth/login", headers={"Content-Type": "text/plain"}, content=body)
+
+    # Assert
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
 def test_login_does_not_count_a_body_refused_with_422(
     client: TestClient, create_user: Callable[..., User], user_password: str
 ) -> None:

@@ -42,16 +42,21 @@ router's own prefix leaves out `/api`.
 ## 4. Mistakes to avoid
 
 - **Integer too large for SQLite**, in the path, query or body: the query raises `OverflowError`, a
-  500. Limit a body's integer in the schema; catch an id or a filter in the repository, as
-  `get_album` and `find_albums` do. For a large `page`, return before the query when the offset is
-  past the total, as `find_albums` does: `total` must stay right.
+  500. Limit a body's integer in the schema. For an id or an exact value, catch the error in the
+  repository and return nothing, as `get_album` and `find_albums` do. Not for a range, such as
+  `year_from` and `year_to` in the rankings: every album can be inside it. Limit its values to
+  SQLite's smallest and largest integer (`-2**63` and `2**63 - 1`) before the query, so they compare
+  like any other number. For a large `page`, return before the query when the offset is past the
+  total, as `find_albums` does: `total` must stay right.
 - **`NaN`, `1e400` or half a surrogate pair (`"\ud800"`) in a JSON body**: Python accepts them, then
   the 422 that repeats them crashes into a 500. A request body inherits `RequestBody`
   (`backend/schemas/request_body.py`), not `BaseModel`: it refuses them.
 - **Check, then save**: two requests at the same moment both pass the check. Let the database
   decide: a constraint and `IntegrityError` on a new table (`register_user`), or the check and the
-  write in one statement (`save_rating`). A constraint added to an existing table never reaches the
-  databases that already have it, because `create_tables` only creates missing tables.
+  write in one statement. That is `ON CONFLICT` (`save_rating`) only if the table has a unique key
+  on the checked columns; for an existing table without one, such as `albums`, it is
+  `INSERT ... SELECT ... WHERE NOT EXISTS`. A constraint added to an existing table never reaches
+  the databases that already have it, because `create_tables` only creates missing tables.
 - **Timestamps**: SQLite returns them without a time zone. Set UTC in the response schema with
   `replace(tzinfo=UTC)`, or the `Z` is missing; `astimezone` would read them as local time.
 

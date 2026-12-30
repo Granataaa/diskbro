@@ -66,6 +66,7 @@ function stubApi(answers: Record<string, Answer> = {}) {
   const defaults: Record<string, Answer> = {
     "/api/albums": albums([HOMOGENIC, KIND_OF_BLUE]),
     "/api/albums/1": json(KIND_OF_BLUE_DETAIL),
+    "/api/rankings": albums([]),
     "/api/genres": json(["Electronic", "Jazz"]),
     "/api/labels": json(["Blue Note", "Columbia"]),
     "/api/years": json([1997, 1959]),

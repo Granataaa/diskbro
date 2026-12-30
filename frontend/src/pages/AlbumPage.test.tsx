@@ -52,9 +52,22 @@ const serverError: Answer = () =>
 
 const noAnswer: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
 
+const noRankings: Answer = () =>
+  Promise.resolve(Response.json({ items: [], total: 0, page: 1, page_size: 20 }));
+
+const emptyList: Answer = () => Promise.resolve(Response.json([]));
+
 /** A test can change `answers` between two requests. */
 function stubApi(answers: Record<string, Answer>) {
-  const fetchMock = vi.fn((url: string) => (answers[url] ?? noAnswer)());
+  const defaults: Record<string, Answer> = {
+    "/api/rankings": noRankings,
+    "/api/genres": emptyList,
+    "/api/years": emptyList,
+  };
+  const fetchMock = vi.fn((url: string) => {
+    const path = url.split("?")[0];
+    return (answers[url] ?? defaults[path] ?? noAnswer)();
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

@@ -14,24 +14,11 @@ _SCORE_PRECISION = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
-class RankedAlbumSummary:
-    """Summary fields of one ranked album taken from the ranking snapshot."""
-
-    id: int
-    title: str
-    artist: str
-    year: int | None
-    genres: list[str]
-    cover_url: str | None
-    average_rating: float | None
-
-
-@dataclass(frozen=True, slots=True)
 class RankedAlbum:
     """One ranked album with its 1-based position, Bayesian score and rating count."""
 
     position: int
-    album: RankedAlbumSummary
+    album: Album
     ranking_score: float
     rating_count: int
 
@@ -55,45 +42,37 @@ def list_rankings(
     page_size: int,
 ) -> tuple[list[RankedAlbum], int]:
     """Return one page of the ranked albums matching the filters, and how many match in total."""
-    rows, total_sum, total_count = list_rated_albums_with_totals(
+    albums, total_sum, total_count = list_rated_albums_with_totals(
         session, genre=genre, year_from=year_from, year_to=year_to
     )
-    total = len(rows)
+    total = len(albums)
     offset = (page - 1) * page_size
     if offset >= total:
         return [], total
 
     scored = [
         (
-            item,
-            _compute_ranking_score(item.rating_sum, item.rating_count, total_sum, total_count),
+            album,
+            _compute_ranking_score(album.rating_sum, album.rating_count, total_sum, total_count),
         )
-        for item in rows
+        for album in albums
     ]
     scored.sort(
         key=lambda entry: (
             -entry[1],
             -entry[0].rating_count,
             search_key(entry[0].title),
-            entry[0].album_id,
+            entry[0].id,
         )
     )
     page_entries = scored[offset : offset + page_size]
     ranked = [
         RankedAlbum(
             position=offset + index + 1,
-            album=RankedAlbumSummary(
-                id=item.album_id,
-                title=item.title,
-                artist=item.artist,
-                year=item.year,
-                genres=item.genres,
-                cover_url=item.cover_url,
-                average_rating=Album.round_average_rating(item.rating_sum, item.rating_count),
-            ),
+            album=album,
             ranking_score=score,
-            rating_count=item.rating_count,
+            rating_count=album.rating_count,
         )
-        for index, (item, score) in enumerate(page_entries)
+        for index, (album, score) in enumerate(page_entries)
     ]
     return ranked, total

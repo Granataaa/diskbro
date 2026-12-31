@@ -51,19 +51,14 @@ class Album(Base):
         .scalar_subquery()
     )
 
-    @staticmethod
-    def round_average_rating(rating_sum: float, rating_count: int) -> float | None:
-        """Average score rounded half up to 1 decimal, or None without ratings."""
-        if rating_count == 0:
-            return None
-        # Not round(): it gives 3.2 for 3.25 and 4.3 for 4.35.
-        average = Decimal(rating_sum) / rating_count
-        return float(average.quantize(Decimal("0.1"), ROUND_HALF_UP))
-
     @property
     def average_rating(self) -> float | None:
         """Average score rounded half up to 1 decimal, or None without ratings."""
-        return self.round_average_rating(self.rating_sum, self.rating_count)
+        if self.rating_count == 0:
+            return None
+        # Not round(): it gives 3.2 for 3.25 and 4.3 for 4.35.
+        average = Decimal(self.rating_sum) / self.rating_count
+        return float(average.quantize(Decimal("0.1"), ROUND_HALF_UP))
 
     @classmethod
     def has_genre(cls, genre: str) -> ColumnElement[bool]:

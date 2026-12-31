@@ -1,7 +1,5 @@
 """Queries on the albums."""
 
-from dataclasses import dataclass
-
 from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.orm import Session
 
@@ -10,20 +8,6 @@ from backend.text import search_key
 
 _SQLITE_MIN_INT = -(2**63)
 _SQLITE_MAX_INT = 2**63 - 1
-
-
-@dataclass(frozen=True, slots=True)
-class RatedAlbumRow:
-    """Summary fields and rating totals of one rated album from a single query."""
-
-    album_id: int
-    title: str
-    artist: str
-    year: int | None
-    genres: list[str]
-    cover_url: str | None
-    rating_count: int
-    rating_sum: float
 
 
 def get_album(session: Session, album_id: int) -> Album | None:
@@ -123,7 +107,7 @@ def list_rated_albums_with_totals(
     genre: str | None,
     year_from: int | None,
     year_to: int | None,
-) -> tuple[list[RatedAlbumRow], float, int]:
+) -> tuple[list[Album], float, int]:
     """Return matching rated albums and the site-wide rating totals from one query."""
     if year_from is not None and year_to is not None and year_from > year_to:
         return [], 0.0, 0
@@ -132,7 +116,7 @@ def list_rated_albums_with_totals(
     if year_to is not None and year_to < _SQLITE_MIN_INT:
         return [], 0.0, 0
 
-    conditions: list[ColumnElement[bool]] = []
+    conditions: list[ColumnElement[bool]] = [Album.rating_count > 0]
     if genre is not None:
         conditions.append(Album.has_genre(genre))
     if year_from is not None:
@@ -150,50 +134,12 @@ def list_rated_albums_with_totals(
         .subquery()
     )
     rows = session.execute(
-        select(
-            Album.id,
-            Album.title,
-            Album.artist,
-            Album.year,
-            Album.genres,
-            Album.cover_url,
-            func.count(Rating.score),
-            func.total(Rating.score),
-            site_totals.c.total_sum,
-            site_totals.c.total_count,
-        )
-        .join(Rating, Rating.album_id == Album.id)
+        select(Album, site_totals.c.total_sum, site_totals.c.total_count)
         .join(site_totals, true())
         .where(*conditions)
-        .group_by(Album.id, site_totals.c.total_sum, site_totals.c.total_count)
     ).all()
     if not rows:
         return [], 0.0, 0
 
-    total_sum = float(rows[0][8])
-    total_count = int(rows[0][9])
-    albums = [
-        RatedAlbumRow(
-            album_id=album_id,
-            title=title,
-            artist=artist,
-            year=year,
-            genres=genres,
-            cover_url=cover_url,
-            rating_count=int(rating_count),
-            rating_sum=float(rating_sum),
-        )
-        for (
-            album_id,
-            title,
-            artist,
-            year,
-            genres,
-            cover_url,
-            rating_count,
-            rating_sum,
-            _,
-            _,
-        ) in rows
-    ]
-    return albums, total_sum, total_count
+    _, total_sum, total_count = rows[0]
+    return [album for album, _, _ in rows], total_sum, total_count

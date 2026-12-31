@@ -66,6 +66,11 @@
   (`frontend/package.json`) has it: lint cannot see static methods.
 - Add a doc comment only when the name and types don't say enough.
 - Tests sit beside the file they test and never call a real server.
+- Tests of a page that render the whole app use the helpers in `frontend/tests/pageHelpers.tsx`
+  (`createStubApi` for the API answers, `renderApp`, and others for the menus, buttons and clock):
+  do not copy them. A helper that a second of these files needs moves there. `createStubApi` chooses
+  the answer by address only: a test that depends on the method, body or token of a request needs
+  its own stub.
 - Test names are plain sentences, e.g. `returns undefined for a 204`.
 
 ## E2E tests

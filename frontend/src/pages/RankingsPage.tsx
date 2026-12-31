@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { useSearchParams } from "react-router";
 
 import { genresQueryOptions, yearsQueryOptions } from "../api/filters";
@@ -14,7 +14,7 @@ import {
   readPeriodMode,
 } from "../rankings/filters";
 import { RankingResults } from "../rankings/RankingResults";
-import { setOrDelete } from "../utils/searchParams";
+import { firstPagePath, setOrDelete } from "../utils/searchParams";
 
 const PERIOD_OPTIONS: { value: PeriodMode; label: string }[] = [
   { value: "all", label: "All time" },
@@ -91,7 +91,13 @@ export function RankingsPage() {
       <h1 className="text-2xl font-bold">Rankings</h1>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SelectField label="Genre" value={filters.genre} values={genres} onChange={changeGenre} />
-        <PeriodField value={periodMode} onChange={changePeriodMode} />
+        <SelectField
+          label="Period"
+          value={periodMode}
+          values={PERIOD_OPTIONS}
+          hasAll={false}
+          onChange={(value) => changePeriodMode(value as PeriodMode)}
+        />
         {periodMode === "year" && (
           <SelectField
             label="Year"
@@ -137,46 +143,10 @@ export function RankingsPage() {
       <div ref={listTop} className="mt-8">
         <RankingResults
           filters={filters}
-          firstPagePath={firstPagePath(searchParams)}
+          firstPagePath={firstPagePath("/rankings", searchParams)}
           onPageChange={changePage}
         />
       </div>
     </>
   );
-}
-
-type PeriodFieldProps = {
-  value: PeriodMode;
-  onChange: (value: PeriodMode) => void;
-};
-
-function PeriodField({ value, onChange }: PeriodFieldProps) {
-  const id = useId();
-
-  return (
-    <div>
-      <label htmlFor={id} className="font-bold">
-        Period
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value as PeriodMode)}
-        className="mt-1 block w-full rounded border border-gray-400 bg-white px-3 py-2"
-      >
-        {PERIOD_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function firstPagePath(searchParams: URLSearchParams): string {
-  const params = new URLSearchParams(searchParams);
-  params.delete("page");
-  const query = params.toString();
-  return query === "" ? "/rankings" : `/rankings?${query}`;
 }

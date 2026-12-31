@@ -8,3 +8,11 @@ export function setOrDelete(params: URLSearchParams, name: string, value: string
   if (value === "") params.delete(name);
   else params.set(name, value);
 }
+
+/** The address of the page at `path` with the same parameters, without the page number. */
+export function firstPagePath(path: string, searchParams: URLSearchParams): string {
+  const params = new URLSearchParams(searchParams);
+  params.delete("page");
+  const query = params.toString();
+  return query === "" ? path : `${path}?${query}`;
+}

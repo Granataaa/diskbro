@@ -5,6 +5,7 @@ import { type RankingFilters, rankingsQueryOptions } from "../api/rankings";
 import { AlbumCover } from "../components/AlbumCover";
 import { PageButtons } from "../components/PageButtons";
 import { TryAgainButton } from "../components/TryAgainButton";
+import { ratingText } from "../utils/ratingText";
 import { isFiltering } from "./filters";
 
 const LINK = "text-indigo-700 hover:underline";
@@ -62,8 +63,7 @@ export function RankingResults({ filters, firstPagePath, onPageChange }: Ranking
                     </div>
                   )}
                   <p className="mt-1 text-sm">
-                    ★ {item.album.average_rating} ({item.rating_count}{" "}
-                    {item.rating_count === 1 ? "rating" : "ratings"})
+                    ★ {ratingText(item.album.average_rating, item.rating_count)}
                   </p>
                 </div>
               </Link>

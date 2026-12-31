@@ -6,6 +6,7 @@ import { type AlbumDetail, albumQueryOptions, type Track } from "../api/albums";
 import { AlbumCover } from "../components/AlbumCover";
 import { TryAgainButton } from "../components/TryAgainButton";
 import { MyRating } from "../rating/MyRating";
+import { ratingText } from "../utils/ratingText";
 
 const PAGE_HEADING = "text-2xl font-bold";
 const SECTION_HEADING = "text-lg font-bold";
@@ -84,7 +85,7 @@ function AlbumContent({ album }: { album: AlbumDetail }) {
         )}
         <section className="mt-8">
           <h2 className={SECTION_HEADING}>Rating</h2>
-          <p className="mt-2">{ratingText(album)}</p>
+          <p className="mt-2">{ratingText(album.average_rating, album.rating_count)}</p>
           <MyRating albumId={album.id} />
         </section>
         <section className="mt-8">
@@ -107,13 +108,6 @@ function InfoRow({ name, children }: { name: string; children: ReactNode }) {
       <dd className="wrap-anywhere">{children}</dd>
     </div>
   );
-}
-
-function ratingText({ average_rating, rating_count }: AlbumDetail): string {
-  if (average_rating === null) {
-    return "No ratings yet";
-  }
-  return `${average_rating} (${rating_count} ${rating_count === 1 ? "rating" : "ratings"})`;
 }
 
 function TrackTable({ tracks }: { tracks: Track[] }) {

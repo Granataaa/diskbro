@@ -51,6 +51,7 @@ function stubApi(answers: Record<string, Answer> = {}) {
     "/api/auth/login": logIn,
     "/api/auth/register": register,
     "/api/albums": noAlbums,
+    "/api/rankings": noAlbums,
     "/api/genres": emptyList,
     "/api/labels": emptyList,
     "/api/years": emptyList,

@@ -8,6 +8,7 @@ import { isFiltering, readFilters } from "../catalogue/filters";
 import { useSearchText } from "../catalogue/useSearchText";
 import { SelectField } from "../components/SelectField";
 import { TextField } from "../components/TextField";
+import { firstPagePath, setOrDelete } from "../utils/searchParams";
 
 /** The search, the filters and the page number are in the page address. */
 export function CataloguePage() {
@@ -84,22 +85,10 @@ export function CataloguePage() {
       <div ref={listTop} className="mt-8">
         <AlbumResults
           filters={filters}
-          firstPagePath={firstPagePath(searchParams)}
+          firstPagePath={firstPagePath("/", searchParams)}
           onPageChange={changePage}
         />
       </div>
     </>
   );
-}
-
-function setOrDelete(params: URLSearchParams, name: string, value: string): void {
-  if (value === "") params.delete(name);
-  else params.set(name, value);
-}
-
-function firstPagePath(searchParams: URLSearchParams): string {
-  const params = new URLSearchParams(searchParams);
-  params.delete("page");
-  const query = params.toString();
-  return query === "" ? "/" : `/?${query}`;
 }

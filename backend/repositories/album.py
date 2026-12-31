@@ -3,8 +3,11 @@
 from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from backend.models import Album
+from backend.models import Album, Rating
 from backend.text import search_key
+
+_SQLITE_MIN_INT = -(2**63)
+_SQLITE_MAX_INT = 2**63 - 1
 
 
 def get_album(session: Session, album_id: int) -> Album | None:
@@ -96,3 +99,47 @@ def add_albums(session: Session, albums: list[Album]) -> None:
     """Add the albums and flush, so that an album that cannot be saved fails here."""
     session.add_all(albums)
     session.flush()
+
+
+def list_rated_albums_with_totals(
+    session: Session,
+    *,
+    genre: str | None,
+    year_from: int | None,
+    year_to: int | None,
+) -> tuple[list[Album], float, int]:
+    """Return matching rated albums and the site-wide rating totals from one query."""
+    if year_from is not None and year_to is not None and year_from > year_to:
+        return [], 0.0, 0
+    if year_from is not None and year_from > _SQLITE_MAX_INT:
+        return [], 0.0, 0
+    if year_to is not None and year_to < _SQLITE_MIN_INT:
+        return [], 0.0, 0
+
+    conditions: list[ColumnElement[bool]] = [Album.rating_count > 0]
+    if genre is not None:
+        conditions.append(Album.has_genre(genre))
+    if year_from is not None:
+        conditions.append(Album.year >= max(year_from, _SQLITE_MIN_INT))
+    if year_to is not None:
+        conditions.append(Album.year <= min(year_to, _SQLITE_MAX_INT))
+
+    # One statement keeps album fields, per-album counts and site-wide totals on the same snapshot.
+    site_totals = (
+        select(
+            func.total(Rating.score).label("total_sum"),
+            func.count().label("total_count"),
+        )
+        .select_from(Rating)
+        .subquery()
+    )
+    rows = session.execute(
+        select(Album, site_totals.c.total_sum, site_totals.c.total_count)
+        .join(site_totals, true())
+        .where(*conditions)
+    ).all()
+    if not rows:
+        return [], 0.0, 0
+
+    _, total_sum, total_count = rows[0]
+    return [album for album, _, _ in rows], total_sum, total_count

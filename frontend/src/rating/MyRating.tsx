@@ -60,9 +60,10 @@ function RatingForm({ albumId, savedScore }: { albumId: number; savedScore: numb
     const { queryKey } = myScoreQueryOptions(albumId);
     const token = getToken();
     await (score === null ? removeMyScore(albumId) : saveMyScore(albumId, score));
-    // The average and the count, here and in the catalogue: everybody sees them, so also when the
-    // user has changed.
+    // The average, the count and the rankings: everybody sees them, so also when the user has
+    // changed.
     void queryClient.invalidateQueries({ queryKey: ["albums"] });
+    void queryClient.invalidateQueries({ queryKey: ["rankings"] });
     // The cache now belongs to another user, whose request must not be cancelled either.
     if (getToken() !== token) return;
     // An answer to an older request must not undo this one.

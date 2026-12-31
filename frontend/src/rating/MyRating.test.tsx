@@ -85,6 +85,17 @@ function startServer(scores: Record<string, number> = {}) {
     switch (path) {
       case "/api/albums":
         return json({ items: [album("1"), album("2")], total: 2, page: 1, page_size: 20 });
+      case "/api/rankings": {
+        const items = [album("1"), album("2")]
+          .filter((entry) => entry.rating_count > 0)
+          .map((entry, index) => ({
+            position: index + 1,
+            album: entry,
+            ranking_score: entry.average_rating,
+            rating_count: entry.rating_count,
+          }));
+        return json({ items, total: items.length, page: 1, page_size: 20 });
+      }
       case "/api/auth/login":
         return json({
           access_token: (body as { username: string }).username,
@@ -160,6 +171,10 @@ async function openAlbum(user: User, id: string) {
 
 async function openCatalogue(user: User) {
   await user.click(screen.getByRole("link", { name: "Catalogue" }));
+}
+
+async function openRankings(user: User) {
+  await user.click(screen.getByRole("link", { name: "Rankings" }));
 }
 
 async function logIn(user: User, username: string) {
@@ -537,6 +552,41 @@ describe("catalogue", () => {
 
     await vi.waitFor(() => expect(screen.queryByText(/★/)).not.toBeInTheDocument());
     expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
+  });
+});
+
+describe("rankings", () => {
+  it("shows the new average and count after a save", async () => {
+    startServer({ "carol 1": 4 });
+    startSession("alice");
+    const user = renderApp("/rankings");
+    expect(await screen.findByText("★ 4 (1 rating)")).toBeInTheDocument();
+    await openAlbum(user, "1");
+    await findStars();
+
+    await user.click(star("5 stars"));
+    await user.click(saveButton());
+    await screen.findByText("4.5 (2 ratings)");
+    await openRankings(user);
+
+    expect(await screen.findByText("★ 4.5 (2 ratings)")).toBeInTheDocument();
+    expect(screen.queryByText("★ 4 (1 rating)")).not.toBeInTheDocument();
+  });
+
+  it("removes the album after the last rating is removed", async () => {
+    startServer({ "alice 1": 3 });
+    startSession("alice");
+    const user = renderApp("/rankings");
+    expect(await screen.findByText("★ 3 (1 rating)")).toBeInTheDocument();
+    await openAlbum(user, "1");
+    await findStars();
+
+    await user.click(removeButton());
+    await screen.findByText("No ratings yet");
+    await openRankings(user);
+
+    expect(await screen.findByText("No rated albums yet")).toBeInTheDocument();
+    expect(screen.queryByText("Kind of Blue")).not.toBeInTheDocument();
   });
 });
 

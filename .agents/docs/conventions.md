@@ -100,3 +100,5 @@
   frontend change, or they test old code.
 - A new setting with a path inside the project (such as a data folder) gets a temporary value in the
   `app_url` fixture, or the tests would use the developer's files.
+- The steps to add a scenario, its data, a logged-in user, and how to run one scenario and
+  investigate a failure: the [`write-e2e-tests`](../skills/write-e2e-tests/SKILL.md) skill.

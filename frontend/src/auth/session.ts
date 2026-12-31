@@ -1,3 +1,4 @@
+// `TOKEN_KEY` in `e2e/conftest.py` has the same value: change them together.
 const TOKEN_KEY = "diskbro.token";
 // Stored next to the token, so that the other tabs can tell an expired session from a logout.
 const EXPIRED_KEY = "diskbro.expired";

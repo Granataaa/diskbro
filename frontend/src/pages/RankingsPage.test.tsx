@@ -734,6 +734,20 @@ describe("pages", () => {
     expect(address()).toBe(path);
   });
 
+  it("keep the keyboard focus on Next when the page changes", async () => {
+    stubApi({
+      "/api/rankings?page=1": rankings([KIND_OF_BLUE_RANKED], { total: 100, page: 1 }),
+      "/api/rankings?page=2": rankings([HOMOGENIC_RANKED], { total: 100, page: 2 }),
+    });
+    const user = renderApp("/rankings");
+    await screen.findByText("Page 1 of 5");
+
+    await user.click(button("Next"));
+
+    expect(await screen.findByText("Page 2 of 5")).toBeInTheDocument();
+    expect(button("Next")).toHaveFocus();
+  });
+
   it.each([
     [20, 0],
     [21, 2],

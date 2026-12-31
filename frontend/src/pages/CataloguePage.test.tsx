@@ -563,6 +563,20 @@ describe("pages", () => {
     expect(address()).toBe(path);
   });
 
+  it("keep the keyboard focus on Next when the page changes", async () => {
+    stubApi({
+      "/api/albums?page=1": albums([HOMOGENIC], { total: 100, page: 1 }),
+      "/api/albums?page=2": albums([KIND_OF_BLUE], { total: 100, page: 2 }),
+    });
+    const user = renderApp("/");
+    await screen.findByText("Page 1 of 5");
+
+    await user.click(button("Next"));
+
+    expect(await screen.findByText("Page 2 of 5")).toBeInTheDocument();
+    expect(button("Next")).toHaveFocus();
+  });
+
   it.each([
     [20, 0],
     [21, 2],

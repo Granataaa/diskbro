@@ -14,6 +14,7 @@ import {
   readPeriodMode,
 } from "../rankings/filters";
 import { RankingResults } from "../rankings/RankingResults";
+import { setOrDelete } from "../utils/searchParams";
 
 const PERIOD_OPTIONS: { value: PeriodMode; label: string }[] = [
   { value: "all", label: "All time" },
@@ -171,11 +172,6 @@ function PeriodField({ value, onChange }: PeriodFieldProps) {
       </select>
     </div>
   );
-}
-
-function setOrDelete(params: URLSearchParams, name: string, value: string): void {
-  if (value === "") params.delete(name);
-  else params.set(name, value);
 }
 
 function firstPagePath(searchParams: URLSearchParams): string {

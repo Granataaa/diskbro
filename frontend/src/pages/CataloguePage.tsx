@@ -8,6 +8,7 @@ import { isFiltering, readFilters } from "../catalogue/filters";
 import { useSearchText } from "../catalogue/useSearchText";
 import { SelectField } from "../components/SelectField";
 import { TextField } from "../components/TextField";
+import { setOrDelete } from "../utils/searchParams";
 
 /** The search, the filters and the page number are in the page address. */
 export function CataloguePage() {
@@ -90,11 +91,6 @@ export function CataloguePage() {
       </div>
     </>
   );
-}
-
-function setOrDelete(params: URLSearchParams, name: string, value: string): void {
-  if (value === "") params.delete(name);
-  else params.set(name, value);
 }
 
 function firstPagePath(searchParams: URLSearchParams): string {

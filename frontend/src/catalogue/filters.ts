@@ -1,4 +1,5 @@
 import type { AlbumFilters } from "../api/albums";
+import { readInteger } from "../utils/searchParams";
 
 /** Read the search, the filters and the page from the page address. A wrong number is ignored. */
 export function readFilters(searchParams: URLSearchParams): AlbumFilters {
@@ -16,10 +17,4 @@ export function readFilters(searchParams: URLSearchParams): AlbumFilters {
 /** The page alone is not a filter. */
 export function isFiltering({ q, genre, year, label }: AlbumFilters): boolean {
   return q !== "" || genre !== "" || year !== null || label !== "";
-}
-
-function readInteger(text: string | null, pattern: RegExp): number | null {
-  if (text === null || !pattern.test(text)) return null;
-  // A longer number would be sent as "1e+21", which the API refuses.
-  return Math.min(Math.max(Number(text), Number.MIN_SAFE_INTEGER), Number.MAX_SAFE_INTEGER);
 }

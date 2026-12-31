@@ -1,4 +1,5 @@
 import type { RankingFilters } from "../api/rankings";
+import { readInteger } from "../utils/searchParams";
 
 export type PeriodMode = "all" | "year" | "decade" | "range";
 
@@ -73,10 +74,4 @@ function inferPeriodMode(from: number | null, to: number | null): PeriodMode {
   if (from !== null && from === to) return "year";
   if (isDecadeRange(from, to)) return "decade";
   return "range";
-}
-
-function readInteger(text: string | null, pattern: RegExp): number | null {
-  if (text === null || !pattern.test(text)) return null;
-  // A longer number would be sent as "1e+21", which the API refuses.
-  return Math.min(Math.max(Number(text), Number.MIN_SAFE_INTEGER), Number.MAX_SAFE_INTEGER);
 }

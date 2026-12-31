@@ -4,6 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  advance,
+  type Answer,
+  comeBackToTab,
+  createStubApi,
+  json,
+  noAnswer,
+  pageOf,
+  serverError,
+  waitForRetries,
+} from "../../tests/pageHelpers";
 import type { AlbumDetail } from "../api/albums";
 import { App } from "../App";
 
@@ -33,13 +44,6 @@ const ABBEY_ROAD: AlbumDetail = {
   cover_url: "https://example.com/abbey-road.jpg",
 };
 
-// Each call makes a new response, because a body can be read only once.
-type Answer = () => Promise<Response>;
-
-function found(album: AlbumDetail): Answer {
-  return () => Promise.resolve(Response.json(album));
-}
-
 // Not the real detail text: the page must decide on the status code.
 const notFound: Answer = () =>
   Promise.resolve(Response.json({ detail: "Nothing here" }, { status: 404 }));
@@ -47,30 +51,11 @@ const notFound: Answer = () =>
 const invalidId: Answer = () =>
   Promise.resolve(Response.json({ detail: [{ type: "int_parsing" }] }, { status: 422 }));
 
-const serverError: Answer = () =>
-  Promise.resolve(new Response("Internal Server Error", { status: 500 }));
-
-const noAnswer: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
-
-const noRankings: Answer = () =>
-  Promise.resolve(Response.json({ items: [], total: 0, page: 1, page_size: 20 }));
-
-const emptyList: Answer = () => Promise.resolve(Response.json([]));
-
-/** A test can change `answers` between two requests. */
-function stubApi(answers: Record<string, Answer>) {
-  const defaults: Record<string, Answer> = {
-    "/api/rankings": noRankings,
-    "/api/genres": emptyList,
-    "/api/years": emptyList,
-  };
-  const fetchMock = vi.fn((url: string) => {
-    const path = url.split("?")[0];
-    return (answers[url] ?? defaults[path] ?? noAnswer)();
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+const stubApi = createStubApi({
+  "/api/rankings": pageOf([]),
+  "/api/genres": json([]),
+  "/api/years": json([]),
+});
 
 function renderApp(path: string) {
   render(
@@ -85,7 +70,7 @@ function renderApp(path: string) {
 
 async function renderAlbum(fields: Partial<AlbumDetail> = {}) {
   const album = { ...KIND_OF_BLUE, ...fields };
-  stubApi({ "/api/albums/1": found(album) });
+  stubApi({ "/api/albums/1": json(album) });
   renderApp("/albums/1");
   await findHeading(album.title);
 }
@@ -96,23 +81,6 @@ function findHeading(name: string) {
 
 function queryHeading(name: string) {
   return screen.queryByRole("heading", { level: 1, name });
-}
-
-async function advance(ms: number) {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
-/** A failed request is retried after 1, 2 and 4 seconds. */
-async function waitForRetries() {
-  await advance(8000);
-}
-
-/** TanStack Query requests the album again when the user comes back to the browser tab. */
-async function comeBackToTab() {
-  await act(async () => {
-    window.dispatchEvent(new Event("visibilitychange"));
-    await vi.advanceTimersByTimeAsync(0);
-  });
 }
 
 function goOffline() {
@@ -139,7 +107,7 @@ afterEach(() => {
 
 describe("album", () => {
   it("shows every field of the album inside the layout", async () => {
-    const fetchMock = stubApi({ "/api/albums/1": found(KIND_OF_BLUE) });
+    const fetchMock = stubApi({ "/api/albums/1": json(KIND_OF_BLUE) });
 
     renderApp("/albums/1");
 
@@ -243,7 +211,7 @@ describe("album", () => {
 
 describe("scroll position", () => {
   it("goes to the top when an album is opened from a link", async () => {
-    stubApi({ "/api/albums/1": found(KIND_OF_BLUE) });
+    stubApi({ "/api/albums/1": json(KIND_OF_BLUE) });
     const scrollTo = vi.spyOn(window, "scrollTo");
     const user = renderApp("/rankings");
 
@@ -254,7 +222,7 @@ describe("scroll position", () => {
   });
 
   it("goes to the top when a second album is opened from the first one", async () => {
-    stubApi({ "/api/albums/1": found(KIND_OF_BLUE), "/api/albums/2": found(ABBEY_ROAD) });
+    stubApi({ "/api/albums/1": json(KIND_OF_BLUE), "/api/albums/2": json(ABBEY_ROAD) });
     const scrollTo = vi.spyOn(window, "scrollTo");
     const user = renderApp("/rankings");
     await user.click(screen.getByRole("link", { name: "Open album 1" }));
@@ -292,7 +260,7 @@ describe("cover", () => {
   });
 
   it("is the next album's own cover after one that does not load", async () => {
-    stubApi({ "/api/albums/1": found(KIND_OF_BLUE), "/api/albums/2": found(ABBEY_ROAD) });
+    stubApi({ "/api/albums/1": json(KIND_OF_BLUE), "/api/albums/2": json(ABBEY_ROAD) });
     // Album 2 first, so that it is in the cache and shows without "Loading…" in between.
     const user = renderApp("/albums/2");
     await findHeading("Abbey Road");
@@ -359,7 +327,7 @@ describe("loading and errors", () => {
     expect(queryHeading("Could not load the album")).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
 
-    answers["/api/albums/1"] = found(KIND_OF_BLUE);
+    answers["/api/albums/1"] = json(KIND_OF_BLUE);
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await findHeading("Kind of Blue")).toBeInTheDocument();
@@ -388,14 +356,14 @@ describe("loading and errors", () => {
     await waitForRetries();
     expect(queryHeading("Could not load the album")).toBeInTheDocument();
 
-    answers["/api/albums/1"] = found(KIND_OF_BLUE);
+    answers["/api/albums/1"] = json(KIND_OF_BLUE);
     goOnline();
 
     expect(await findHeading("Kind of Blue")).toBeInTheDocument();
   });
 
   it("shows the album when the browser is offline but the API answers", async () => {
-    stubApi({ "/api/albums/1": found(KIND_OF_BLUE) });
+    stubApi({ "/api/albums/1": json(KIND_OF_BLUE) });
     const user = renderApp("/");
     goOffline();
 
@@ -405,7 +373,7 @@ describe("loading and errors", () => {
   });
 
   it("keeps the album on the page when a later request fails", async () => {
-    const answers = { "/api/albums/1": found(KIND_OF_BLUE) };
+    const answers = { "/api/albums/1": json(KIND_OF_BLUE) };
     const fetchMock = stubApi(answers);
     renderApp("/albums/1");
     await findHeading("Kind of Blue");
@@ -423,7 +391,7 @@ describe("loading and errors", () => {
   });
 
   it("does not bring back an album that a later request did not find", async () => {
-    const answers = { "/api/albums/1": found(KIND_OF_BLUE) };
+    const answers = { "/api/albums/1": json(KIND_OF_BLUE) };
     const fetchMock = stubApi(answers);
     renderApp("/albums/1");
     await findHeading("Kind of Blue");

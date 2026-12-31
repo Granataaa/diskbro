@@ -1,20 +1,30 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AlbumDetail, AlbumSummary } from "../api/albums";
-import { App } from "../App";
-
-const KIND_OF_BLUE: AlbumSummary = {
-  id: 1,
-  title: "Kind of Blue",
-  artist: "Miles Davis",
-  year: 1959,
-  genres: ["Jazz"],
-  cover_url: "https://example.com/kind-of-blue.jpg",
-  average_rating: 4.3,
-};
+import {
+  address,
+  advance,
+  after,
+  button,
+  comeBackToTab,
+  createStubApi,
+  type FetchMock,
+  goBack,
+  json,
+  KIND_OF_BLUE,
+  KIND_OF_BLUE_DETAIL,
+  list,
+  menu,
+  noAnswer,
+  optionsOf,
+  pageOf,
+  queryButton,
+  renderApp,
+  requestsTo,
+  serverError,
+  waitForRetries,
+} from "../../tests/pageHelpers";
+import type { AlbumSummary } from "../api/albums";
 
 const HOMOGENIC: AlbumSummary = {
   id: 2,
@@ -26,145 +36,29 @@ const HOMOGENIC: AlbumSummary = {
   average_rating: null,
 };
 
-const KIND_OF_BLUE_DETAIL: AlbumDetail = {
-  ...KIND_OF_BLUE,
-  label: "Columbia",
-  tracklist: [],
-  discogs_id: 1365432,
-  rating_count: 12,
-};
+const albums = pageOf<AlbumSummary>;
 
-// Each call makes a new response, because a body can be read only once.
-type Answer = () => Promise<Response>;
-
-function json(body: unknown): Answer {
-  return () => Promise.resolve(Response.json(body));
-}
-
-/** One page of the album list. `total` is the number of albums in all the pages. */
-function albums(items: AlbumSummary[], { total = items.length, page = 1 } = {}): Answer {
-  return json({ items, total, page, page_size: 20 });
-}
-
-function after(ms: number, answer: Answer): Answer {
-  return async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-    return answer();
-  };
-}
-
-const serverError: Answer = () =>
-  Promise.resolve(new Response("Internal Server Error", { status: 500 }));
-
-const noAnswer: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
-
-/**
- * The key is a path, or a path with its parameters, which comes first. A test can change `answers`
- * between two requests.
- */
-function stubApi(answers: Record<string, Answer> = {}) {
-  const defaults: Record<string, Answer> = {
-    "/api/albums": albums([HOMOGENIC, KIND_OF_BLUE]),
-    "/api/albums/1": json(KIND_OF_BLUE_DETAIL),
-    "/api/rankings": albums([]),
-    "/api/genres": json(["Electronic", "Jazz"]),
-    "/api/labels": json(["Blue Note", "Columbia"]),
-    "/api/years": json([1997, 1959]),
-  };
-  const fetchMock = vi.fn((url: string) => {
-    const path = url.split("?")[0];
-    return (answers[url] ?? answers[path] ?? defaults[path] ?? noAnswer)();
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+const stubApi = createStubApi({
+  "/api/albums": albums([HOMOGENIC, KIND_OF_BLUE]),
+  "/api/albums/1": json(KIND_OF_BLUE_DETAIL),
+  "/api/rankings": albums([]),
+  "/api/genres": json(["Electronic", "Jazz"]),
+  "/api/labels": json(["Blue Note", "Columbia"]),
+  "/api/years": json([1997, 1959]),
+});
 
 /** The addresses of the album lists that the page requested, in order. */
-function listRequests(fetchMock: ReturnType<typeof stubApi>) {
-  return fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith("/api/albums?"));
-}
-
-/** Stands for the address bar and the "Back" button of the browser. */
-function BrowserBar() {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  return (
-    <>
-      <output aria-label="Address">{pathname + search}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
-        Back
-      </button>
-    </>
-  );
-}
-
-/** The user opened `paths` one after the other, and is now on the last one. */
-function renderApp(...paths: string[]) {
-  render(
-    <MemoryRouter initialEntries={paths}>
-      <App />
-      <BrowserBar />
-    </MemoryRouter>,
-  );
-  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-}
-
-type User = ReturnType<typeof renderApp>;
-
-function goBack(user: User) {
-  return user.click(screen.getByRole("button", { name: "Back" }));
-}
-
-function address() {
-  return screen.getByRole("status", { name: "Address" }).textContent;
+function listRequests(fetchMock: FetchMock) {
+  return requestsTo("/api/albums", fetchMock);
 }
 
 function searchBox() {
   return screen.getByRole("searchbox", { name: "Search" });
 }
 
-function menu(name: string) {
-  return screen.getByRole("combobox", { name });
-}
-
-function optionsOf(name: string) {
-  return within(menu(name))
-    .getAllByRole("option")
-    .map((option) => option.textContent);
-}
-
-function button(name: string) {
-  return screen.getByRole("button", { name });
-}
-
-function queryButton(name: string) {
-  return screen.queryByRole("button", { name });
-}
-
-function grid() {
-  return within(screen.getByRole("main")).getByRole("list");
-}
-
-async function advance(ms: number) {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
 /** The text is sent 300 ms after the last key. */
 async function waitForTypingPause() {
   await advance(300);
-}
-
-/** A failed request is retried after 1, 2 and 4 seconds. */
-async function waitForRetries() {
-  await advance(8000);
-}
-
-/** TanStack Query requests the list again when the user comes back to the browser tab. */
-async function comeBackToTab() {
-  await act(async () => {
-    window.dispatchEvent(new Event("visibilitychange"));
-    await vi.advanceTimersByTimeAsync(0);
-  });
 }
 
 beforeEach(() => {
@@ -494,7 +388,7 @@ describe("album", () => {
 
     const link = await screen.findByRole("link", { name: /Kind of Blue/ });
     expect(link).toHaveAttribute("href", "/albums/1");
-    expect(within(grid()).getAllByRole("link")).toEqual([link]);
+    expect(within(list()).getAllByRole("link")).toEqual([link]);
     expect(within(link).getByRole("img", { name: "Cover of Kind of Blue" })).toHaveAttribute(
       "src",
       "https://example.com/kind-of-blue.jpg",
@@ -522,7 +416,7 @@ describe("album", () => {
 
     fireEvent.error(await screen.findByRole("img", { name: "Cover of Kind of Blue" }));
 
-    expect(within(grid()).getByRole("img", { name: "No cover" })).toBeInTheDocument();
+    expect(within(list()).getByRole("img", { name: "No cover" })).toBeInTheDocument();
   });
 });
 
@@ -613,7 +507,7 @@ describe("pages", () => {
     await screen.findByText("Page 1 of 5");
     await screen.findByRole("option", { name: "Jazz" });
     await user.selectOptions(menu("Genre"), "Jazz");
-    expect(grid()).toHaveAttribute("aria-busy", "true");
+    expect(list()).toHaveAttribute("aria-busy", "true");
 
     await user.click(button("Next"));
 
@@ -637,7 +531,7 @@ describe("pages", () => {
 
     expect(await screen.findByText(newPage)).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.contexts[0]).toContainElement(grid());
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(list());
   });
 
   it("do not scroll when the user types", async () => {
@@ -724,14 +618,14 @@ describe("loading, empty lists and errors", () => {
       });
       const user = renderApp(second, first);
       await screen.findByText("Homogenic");
-      expect(grid()).toHaveAttribute("aria-busy", "false");
-      expect(grid()).not.toHaveClass("opacity-60");
+      expect(list()).toHaveAttribute("aria-busy", "false");
+      expect(list()).not.toHaveClass("opacity-60");
 
       await goBack(user);
 
       expect(screen.getByText("Homogenic")).toBeInTheDocument();
-      expect(grid()).toHaveAttribute("aria-busy", "true");
-      expect(grid()).toHaveClass("opacity-60");
+      expect(list()).toHaveAttribute("aria-busy", "true");
+      expect(list()).toHaveClass("opacity-60");
     },
   );
 
@@ -750,8 +644,8 @@ describe("loading, empty lists and errors", () => {
 
       expect(await screen.findByText("Kind of Blue")).toBeInTheDocument();
       expect(screen.queryByText("Homogenic")).not.toBeInTheDocument();
-      expect(grid()).toHaveAttribute("aria-busy", "false");
-      expect(grid()).not.toHaveClass("opacity-60");
+      expect(list()).toHaveAttribute("aria-busy", "false");
+      expect(list()).not.toHaveClass("opacity-60");
     },
   );
 
@@ -846,7 +740,7 @@ describe("loading, empty lists and errors", () => {
 
     expect(listRequests(fetchMock)).toHaveLength(5);
     expect(screen.getByText("Kind of Blue")).toBeInTheDocument();
-    expect(grid()).toHaveAttribute("aria-busy", "false");
+    expect(list()).toHaveAttribute("aria-busy", "false");
     expect(screen.queryByText("Could not load the albums")).not.toBeInTheDocument();
   });
 });

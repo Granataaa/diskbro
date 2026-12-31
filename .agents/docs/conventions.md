@@ -73,12 +73,25 @@
 - Scenarios go in `e2e/features/<feature>.feature`, their steps in `e2e/test_<feature>.py`, which
   loads the file with `scenarios(...)`: a `.feature` file that no module loads never runs, and
   nothing warns about it. Steps and fixtures used by several features go in `e2e/conftest.py`.
+- Page Objects go in `e2e/pages/`, one class per file (`catalogue_page.py`), each extending
+  `BasePage`, which has what every page shares. Each has its own `open` method, which calls
+  `open_path` with the relative address and takes the values the address needs, such as an album id.
+  Steps get a Page Object from a fixture, such as `catalogue_page`.
+- Locators and page actions go in Page Objects, checks (`expect`) in the steps. A Page Object gets a
+  locator or action only when a scenario uses it.
+- Locators go by role, label or text, never by CSS selector. An element with no usable role, label
+  or text gets better accessibility in the frontend (for example, a label), never a test id.
+- A name given to a locator matches in part and without regard to case: `"Password"` also finds
+  "Confirm password". Use `exact=True` when the full name is known, and search inside a region when
+  the same name appears twice:
+  `page.get_by_role("main").get_by_role("link", name="Register", exact=True)`.
 - A step's text says exactly what the step checks, limits included: one that sees only the first
   page of a list says "is on the first page of the catalogue", not "is in the catalogue".
 - The rules on test names and `# Arrange` / `# Act` / `# Assert` in "Python tests" do not apply:
   pytest-bdd makes the test functions. Step functions have a docstring, like all others.
 - Each scenario, in each browser, starts with a new app that holds only the seed data and no users,
-  and with a logged-out browser. `page.goto("/")` opens that app; `page.request` calls its API.
+  and with a logged-out browser. Relative addresses open that app: `open_path("/")` in a Page
+  Object, `page.request` for its API.
 - Other sites are blocked, so covers show the `No cover` drawing. Pages must come from `page`,
   `context` or `new_context`: one made from `browser` directly is not blocked. Other programs on
   this computer are not blocked: use only relative addresses, such as `/login`, or a test could

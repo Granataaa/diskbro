@@ -50,9 +50,12 @@ Use `@pytest.mark.parametrize` or `it.each` when only the data changes between c
   and spies after each test.
 - Frontend clock: `vi.useFakeTimers({ shouldAdvanceTime: true })`, or the `findBy…` queries never
   end. Vitest does not restore it: call `vi.useRealTimers()` in `afterEach`.
+- A frontend test that a button keeps the focus during a request delays the answer and also checks
+  `toBeEnabled()` before it arrives: jsdom does not always take the focus from a `disabled` button.
 
 ## Done when
 
-- Each new test, and every case of a parametrized one, was seen to fail with the behaviour broken in
-  the code, and the code was restored.
+- Each new test, every case of a parametrized one, and any existing test whose worth is in doubt was
+  seen to fail with the behaviour broken in the code, both alone and in a run of its whole file
+  (earlier tests can change the result), and the code was restored.
 - The test, lint, format and type checks in `AGENTS.md` pass for each side touched.

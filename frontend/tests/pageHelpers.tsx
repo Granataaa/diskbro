@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { Link, MemoryRouter, useLocation, useNavigate } from "react-router";
 import { vi } from "vitest";
 
 import type { AlbumDetail, AlbumSummary } from "../src/api/albums";
@@ -106,6 +106,18 @@ export function goBack(user: User) {
 
 export function address() {
   return screen.getByRole("status", { name: "Address" }).textContent;
+}
+
+/** The app at `path`, with links to go from one album straight to another. */
+export function renderAppWithAlbumLinks(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Link to="/albums/1">Open album 1</Link>
+      <Link to="/albums/2">Open album 2</Link>
+      <App />
+    </MemoryRouter>,
+  );
+  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 }
 
 export function menu(name: string) {

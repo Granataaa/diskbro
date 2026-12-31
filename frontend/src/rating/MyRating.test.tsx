@@ -1,10 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter } from "react-router";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { advance, renderAppWithAlbumLinks } from "../../tests/pageHelpers";
 import type { AlbumDetail } from "../api/albums";
-import { App } from "../App";
 import { startSession } from "../auth/session";
 
 const TITLES: Record<string, string> = { "1": "Kind of Blue", "2": "Abbey Road" };
@@ -143,26 +141,15 @@ function startServer(scores: Record<string, number> = {}) {
   };
 }
 
-function renderApp(path: string) {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <Link to="/albums/1">Open album 1</Link>
-      <Link to="/albums/2">Open album 2</Link>
-      <App />
-    </MemoryRouter>,
-  );
-  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-}
-
 /** Album 1, open for alice and with her rating loaded. */
 async function renderAlbumForAlice() {
   startSession("alice");
-  const user = renderApp("/albums/1");
+  const user = renderAppWithAlbumLinks("/albums/1");
   await findStars();
   return user;
 }
 
-type User = ReturnType<typeof renderApp>;
+type User = ReturnType<typeof renderAppWithAlbumLinks>;
 
 async function openAlbum(user: User, id: string) {
   await user.click(screen.getByRole("link", { name: `Open album ${id}` }));
@@ -215,10 +202,6 @@ function queryRemoveButton() {
   return screen.queryByRole("button", { name: "Remove rating" });
 }
 
-async function advance(ms: number) {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
 /** What the browser does in this tab when another tab logs in or out. */
 function changeTokenInAnotherTab(token: string | null) {
   if (token === null) {
@@ -244,7 +227,7 @@ describe("logged out", () => {
   it("shows the average, the count and a login link instead of the stars", async () => {
     startServer({ "carol 1": 4 });
 
-    renderApp("/albums/1");
+    renderAppWithAlbumLinks("/albums/1");
 
     expect(await screen.findByText("4 (1 rating)")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: LOGIN_LINK })).toBeInTheDocument();
@@ -254,7 +237,7 @@ describe("logged out", () => {
 
   it("comes back to the same album, with the stars, after the login", async () => {
     startServer();
-    const user = renderApp("/albums/2");
+    const user = renderAppWithAlbumLinks("/albums/2");
 
     await user.click(await screen.findByRole("link", { name: LOGIN_LINK }));
     await logIn(user, "alice");
@@ -297,7 +280,7 @@ describe("the saved rating", () => {
     const answerRating = server.hold(`GET ${RATING}`);
     startSession("alice");
 
-    renderApp("/albums/1");
+    renderAppWithAlbumLinks("/albums/1");
 
     expect(await screen.findByText("Loading your rating…")).toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
@@ -310,7 +293,7 @@ describe("the saved rating", () => {
     const server = startServer({ "alice 1": 3 });
     server.fail(`GET ${RATING}`, 500);
     startSession("alice");
-    const user = renderApp("/albums/1");
+    const user = renderAppWithAlbumLinks("/albums/1");
     await findAlbum("1");
 
     // A failed request is retried after 1, 2 and 4 seconds.
@@ -524,7 +507,7 @@ describe("catalogue", () => {
   it("shows the new average after a save", async () => {
     startServer({ "carol 1": 4 });
     startSession("alice");
-    const user = renderApp("/");
+    const user = renderAppWithAlbumLinks("/");
     expect(await screen.findByText("★ 4")).toBeInTheDocument();
     await openAlbum(user, "1");
     await findStars();
@@ -541,7 +524,7 @@ describe("catalogue", () => {
   it("shows no average after the last rating is removed", async () => {
     startServer({ "alice 1": 3 });
     startSession("alice");
-    const user = renderApp("/");
+    const user = renderAppWithAlbumLinks("/");
     expect(await screen.findByText("★ 3")).toBeInTheDocument();
     await openAlbum(user, "1");
     await findStars();
@@ -559,7 +542,7 @@ describe("rankings", () => {
   it("shows the new average and count after a save", async () => {
     startServer({ "carol 1": 4 });
     startSession("alice");
-    const user = renderApp("/rankings");
+    const user = renderAppWithAlbumLinks("/rankings");
     expect(await screen.findByText("★ 4 (1 rating)")).toBeInTheDocument();
     await openAlbum(user, "1");
     await findStars();
@@ -576,7 +559,7 @@ describe("rankings", () => {
   it("removes the album after the last rating is removed", async () => {
     startServer({ "alice 1": 3 });
     startSession("alice");
-    const user = renderApp("/rankings");
+    const user = renderAppWithAlbumLinks("/rankings");
     expect(await screen.findByText("★ 3 (1 rating)")).toBeInTheDocument();
     await openAlbum(user, "1");
     await findStars();

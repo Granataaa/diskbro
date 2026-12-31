@@ -1,21 +1,31 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AlbumDetail, AlbumSummary } from "../api/albums";
+import {
+  address,
+  advance,
+  after,
+  button,
+  comeBackToTab,
+  createStubApi,
+  type FetchMock,
+  goBack,
+  json,
+  KIND_OF_BLUE,
+  KIND_OF_BLUE_DETAIL,
+  list,
+  menu,
+  noAnswer,
+  optionsOf,
+  pageOf,
+  queryButton,
+  renderApp,
+  requestsTo,
+  serverError,
+  waitForRetries,
+} from "../../tests/pageHelpers";
+import type { AlbumSummary } from "../api/albums";
 import type { RankingItem } from "../api/rankings";
-import { App } from "../App";
-
-const KIND_OF_BLUE: AlbumSummary = {
-  id: 1,
-  title: "Kind of Blue",
-  artist: "Miles Davis",
-  year: 1959,
-  genres: ["Jazz"],
-  cover_url: "https://example.com/kind-of-blue.jpg",
-  average_rating: 4.3,
-};
 
 const HOMOGENIC: AlbumSummary = {
   id: 2,
@@ -41,138 +51,22 @@ const HOMOGENIC_RANKED: RankingItem = {
   rating_count: 1,
 };
 
-const KIND_OF_BLUE_DETAIL: AlbumDetail = {
-  ...KIND_OF_BLUE,
-  label: "Columbia",
-  tracklist: [],
-  discogs_id: 1365432,
-  rating_count: 12,
-};
+const rankings = pageOf<RankingItem>;
 
-// Each call makes a new response, because a body can be read only once.
-type Answer = () => Promise<Response>;
-
-function json(body: unknown): Answer {
-  return () => Promise.resolve(Response.json(body));
-}
-
-/** One page of the rankings. `total` is the number of ranked albums in all the pages. */
-function rankings(items: RankingItem[], { total = items.length, page = 1 } = {}): Answer {
-  return json({ items, total, page, page_size: 20 });
-}
-
-function after(ms: number, answer: Answer): Answer {
-  return async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-    return answer();
-  };
-}
-
-const serverError: Answer = () =>
-  Promise.resolve(new Response("Internal Server Error", { status: 500 }));
-
-const noAnswer: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
-
-/**
- * The key is a path, or a path with its parameters, which comes first. A test can change `answers`
- * between two requests.
- */
-function stubApi(answers: Record<string, Answer> = {}) {
-  const defaults: Record<string, Answer> = {
-    "/api/rankings": rankings([KIND_OF_BLUE_RANKED, HOMOGENIC_RANKED]),
-    "/api/albums/1": json(KIND_OF_BLUE_DETAIL),
-    "/api/genres": json(["Electronic", "Jazz"]),
-    "/api/years": json([1997, 1959]),
-  };
-  const fetchMock = vi.fn((url: string) => {
-    const path = url.split("?")[0];
-    return (answers[url] ?? answers[path] ?? defaults[path] ?? noAnswer)();
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+const stubApi = createStubApi({
+  "/api/rankings": rankings([KIND_OF_BLUE_RANKED, HOMOGENIC_RANKED]),
+  "/api/albums/1": json(KIND_OF_BLUE_DETAIL),
+  "/api/genres": json(["Electronic", "Jazz"]),
+  "/api/years": json([1997, 1959]),
+});
 
 /** The addresses of the rankings lists that the page requested, in order. */
-function rankingRequests(fetchMock: ReturnType<typeof stubApi>) {
-  return fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith("/api/rankings?"));
-}
-
-/** Stands for the address bar and the "Back" button of the browser. */
-function BrowserBar() {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  return (
-    <>
-      <output aria-label="Address">{pathname + search}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
-        Back
-      </button>
-    </>
-  );
-}
-
-/** The user opened `paths` one after the other, and is now on the last one. */
-function renderApp(...paths: string[]) {
-  render(
-    <MemoryRouter initialEntries={paths}>
-      <App />
-      <BrowserBar />
-    </MemoryRouter>,
-  );
-  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-}
-
-type User = ReturnType<typeof renderApp>;
-
-function goBack(user: User) {
-  return user.click(screen.getByRole("button", { name: "Back" }));
-}
-
-function address() {
-  return screen.getByRole("status", { name: "Address" }).textContent;
-}
-
-function menu(name: string) {
-  return screen.getByRole("combobox", { name });
+function rankingRequests(fetchMock: FetchMock) {
+  return requestsTo("/api/rankings", fetchMock);
 }
 
 function queryMenu(name: string) {
   return screen.queryByRole("combobox", { name });
-}
-
-function optionsOf(name: string) {
-  return within(menu(name))
-    .getAllByRole("option")
-    .map((option) => option.textContent);
-}
-
-function button(name: string) {
-  return screen.getByRole("button", { name });
-}
-
-function queryButton(name: string) {
-  return screen.queryByRole("button", { name });
-}
-
-function list() {
-  return within(screen.getByRole("main")).getByRole("list");
-}
-
-async function advance(ms: number) {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
-/** A failed request is retried after 1, 2 and 4 seconds. */
-async function waitForRetries() {
-  await advance(8000);
-}
-
-/** TanStack Query requests the list again when the user comes back to the browser tab. */
-async function comeBackToTab() {
-  await act(async () => {
-    window.dispatchEvent(new Event("visibilitychange"));
-    await vi.advanceTimersByTimeAsync(0);
-  });
 }
 
 beforeEach(() => {
@@ -732,6 +626,22 @@ describe("pages", () => {
     expect(button(name)).toHaveAttribute("aria-disabled", "true");
     expect(button(name)).toHaveFocus();
     expect(address()).toBe(path);
+  });
+
+  it("keep the keyboard focus on Next when the page changes", async () => {
+    stubApi({
+      "/api/rankings?page=1": rankings([KIND_OF_BLUE_RANKED], { total: 100, page: 1 }),
+      "/api/rankings?page=2": after(100, rankings([HOMOGENIC_RANKED], { total: 100, page: 2 })),
+    });
+    const user = renderApp("/rankings");
+    await screen.findByText("Page 1 of 5");
+
+    await user.click(button("Next"));
+
+    // A browser takes the keyboard focus away from a `disabled` button; jsdom may not.
+    expect(button("Next")).toBeEnabled();
+    expect(await screen.findByText("Page 2 of 5")).toBeInTheDocument();
+    expect(button("Next")).toHaveFocus();
   });
 
   it.each([

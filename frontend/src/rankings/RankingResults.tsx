@@ -3,12 +3,9 @@ import { Link } from "react-router";
 
 import { type RankingFilters, rankingsQueryOptions } from "../api/rankings";
 import { AlbumCover } from "../components/AlbumCover";
-import { PageButtons } from "../components/PageButtons";
-import { TryAgainButton } from "../components/TryAgainButton";
+import { PagedAlbums } from "../components/PagedAlbums";
 import { ratingText } from "../utils/ratingText";
 import { isFiltering } from "./filters";
-
-const LINK = "text-indigo-700 hover:underline";
 
 type RankingResultsProps = {
   filters: RankingFilters;
@@ -19,19 +16,23 @@ type RankingResultsProps = {
 
 /** The ranked albums that match the filters, or the reason why there are none. */
 export function RankingResults({ filters, firstPagePath, onPageChange }: RankingResultsProps) {
-  const { data, isPending, isPlaceholderData, refetch } = useQuery(rankingsQueryOptions(filters));
+  const query = useQuery(rankingsQueryOptions(filters));
 
-  // The data comes before the status: when the same request is repeated and fails, the rankings
-  // loaded before are still in `data` and stay on the page.
-  if (data && data.items.length > 0) {
-    const pageCount = Math.ceil(data.total / data.page_size);
-    return (
-      <>
+  return (
+    <PagedAlbums
+      query={query}
+      isFiltering={isFiltering(filters)}
+      emptyText="No rated albums yet"
+      errorHeading="Could not load the rankings"
+      firstPagePath={firstPagePath}
+      onPageChange={onPageChange}
+    >
+      {(items) => (
         <ol
-          aria-busy={isPlaceholderData}
-          className={`divide-y divide-gray-200 ${isPlaceholderData ? "opacity-60" : ""}`}
+          aria-busy={query.isPlaceholderData}
+          className={`divide-y divide-gray-200 ${query.isPlaceholderData ? "opacity-60" : ""}`}
         >
-          {data.items.map((item) => (
+          {items.map((item) => (
             <li key={item.album.id}>
               <Link
                 to={`/albums/${item.album.id}`}
@@ -70,45 +71,7 @@ export function RankingResults({ filters, firstPagePath, onPageChange }: Ranking
             </li>
           ))}
         </ol>
-        {pageCount > 1 && (
-          <PageButtons
-            page={data.page}
-            pageCount={pageCount}
-            isLoading={isPlaceholderData}
-            onChange={onPageChange}
-          />
-        )}
-        <p className="mt-8 text-sm">
-          <a href="https://www.discogs.com" className={LINK}>
-            Data provided by Discogs.
-          </a>
-        </p>
-      </>
-    );
-  }
-  // An empty answer to the filters before says nothing about these ones.
-  if (isPending || isPlaceholderData) {
-    return <p>Loading…</p>;
-  }
-  if (data?.total === 0) {
-    return <p>{isFiltering(filters) ? "No albums found" : "No rated albums yet"}</p>;
-  }
-  if (data) {
-    return (
-      <>
-        <p>No albums on this page</p>
-        <p className="mt-4">
-          <Link to={firstPagePath} className={LINK}>
-            Go to the first page
-          </Link>
-        </p>
-      </>
-    );
-  }
-  return (
-    <>
-      <h2 className="text-lg font-bold">Could not load the rankings</h2>
-      <TryAgainButton onClick={() => void refetch()} />
-    </>
+      )}
+    </PagedAlbums>
   );
 }

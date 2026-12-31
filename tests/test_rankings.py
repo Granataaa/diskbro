@@ -160,13 +160,12 @@ def test_rankings_round_half_up_at_two_decimal_midpoint(
 @pytest.mark.parametrize(
     "params",
     [
-        {},
         {"genre": "Jazz"},
         {"year_from": 1959},
         {"year_to": 1960},
         {"genre": "Jazz", "year_from": 1959, "year_to": 1960},
     ],
-    ids=["unfiltered", "genre", "year_from", "year_to", "combined"],
+    ids=["genre", "year_from", "year_to", "combined"],
 )
 def test_rankings_use_site_wide_average_when_filtered(
     client: TestClient,
@@ -174,9 +173,11 @@ def test_rankings_use_site_wide_average_when_filtered(
     create_rating: Callable[..., Rating],
     params: dict[str, str | int],
 ) -> None:
-    # Arrange: global C = (5.0 + 1.0) / 2 = 3.0 -> Jazz score = (5.0 + 15.0) / 6 = 3.33.
+    # Arrange: global C = (1.5 + 5.0 + 1.0) / 3 = 2.5 -> Jazz score = (5.0 + 12.5) / 6 = 2.92.
+    older = create_album(title="Elvis Presley", genres=["Rock"], year=1956)
     jazz = create_album(title="Kind of Blue", genres=["Jazz"], year=1959)
     rock = create_album(title="Nevermind", genres=["Rock"], year=1991)
+    create_rating(album_id=older.id, score=1.5)
     create_rating(album_id=jazz.id, score=5.0)
     create_rating(album_id=rock.id, score=1.0)
 
@@ -187,7 +188,7 @@ def test_rankings_use_site_wide_average_when_filtered(
     assert response.status_code == 200
     first = response.json()["items"][0]
     assert first["album"]["title"] == "Kind of Blue"
-    assert first["ranking_score"] == 3.33
+    assert first["ranking_score"] == 2.92
 
 
 def test_rankings_break_rounded_score_ties_by_higher_rating_count(

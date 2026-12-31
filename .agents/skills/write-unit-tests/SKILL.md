@@ -56,6 +56,9 @@ Use `@pytest.mark.parametrize` or `it.each` when only the data changes between c
 ## Done when
 
 - Each new test, every case of a parametrized one, and any existing test whose worth is in doubt was
-  seen to fail with the behaviour broken in the code, both alone and in a run of its whole file
-  (earlier tests can change the result), and the code was restored.
+  seen to fail with the behaviour broken in the code, and the code was restored. When earlier tests
+  in the file can change the result (e.g. focus, clock), it was seen to fail both alone and in a run
+  of its whole file.
+- To run one file, use `npx vitest run <file>` or `uv run pytest <file> --no-cov`: `npm test` and
+  plain `uv run pytest` fail on the coverage limit.
 - The test, lint, format and type checks in `AGENTS.md` pass for each side touched.

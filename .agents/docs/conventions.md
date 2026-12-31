@@ -60,6 +60,8 @@
 - Code meant for more than one feature goes in a shared folder (`src/hooks/`, `src/components/`,
   `src/utils/`), never in a feature folder such as `src/auth/`. When a second feature needs a
   function from a page or feature folder, move it to a shared folder: do not copy it.
+- When a component in `src/components/` almost fits, extend it: do not write a second one with the
+  same markup.
 - Before using a static Web API method, check on MDN that every browser in `browserslist`
   (`frontend/package.json`) has it: lint cannot see static methods.
 - Add a doc comment only when the name and types don't say enough.

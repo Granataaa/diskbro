@@ -53,5 +53,6 @@ Use `@pytest.mark.parametrize` or `it.each` when only the data changes between c
 
 ## Done when
 
-- Each new test was seen to fail with the behaviour broken in the code, and the code was restored.
+- Each new test, and every case of a parametrized one, was seen to fail with the behaviour broken in
+  the code, and the code was restored.
 - The test, lint, format and type checks in `AGENTS.md` pass for each side touched.

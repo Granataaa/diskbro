@@ -13,6 +13,8 @@
 
 - Every module and every non-test function has a docstring, one line when it fits.
 - Settings are environment variables prefixed `DISKBRO_`, declared in `backend/config.py`.
+- A query that needs a model's fields selects the model itself, with any extra values beside it
+  (`select(Album, total)`): do not add a class that copies its fields.
 - A route that requires a login declares `user: CurrentUserDep`, from `backend/api/dependencies.py`.
 - Adding or changing an endpoint: the
   [`add-backend-endpoint`](../skills/add-backend-endpoint/SKILL.md) skill.
@@ -55,8 +57,9 @@
   logout.
 - Forms send with `useSubmit` (`frontend/src/hooks/useSubmit.ts`), not with TanStack Query's
   `useMutation`.
-- Code meant for more than one feature goes in a shared folder (`src/hooks/`, `src/components/`),
-  never in a feature folder such as `src/auth/`.
+- Code meant for more than one feature goes in a shared folder (`src/hooks/`, `src/components/`,
+  `src/utils/`), never in a feature folder such as `src/auth/`. When a second feature needs a
+  function from a page or feature folder, move it to a shared folder: do not copy it.
 - Before using a static Web API method, check on MDN that every browser in `browserslist`
   (`frontend/package.json`) has it: lint cannot see static methods.
 - Add a doc comment only when the name and types don't say enough.

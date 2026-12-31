@@ -8,6 +8,14 @@ description: Unit test guidelines for the pytest and Vitest suites, covering Arr
 Test names, `# Arrange` comments and shared fixtures are in
 [`.agents/docs/conventions.md`](../../docs/conventions.md): read it first.
 
+## Before writing: hand-written tests
+
+Students must write some tests themselves. If the issue marks tests as "Hand-written", do not write
+them, nor the fixtures that only they need, even if coverage stays below 90% without them. Tell the
+user that you left them out, and that the student must put a `hand-written` comment above each one.
+Once the student has written theirs, you may review them and add the tests still missing. Change a
+test with that comment only if the user asks.
+
 ## Choose the cases
 
 - Test what the caller sees (return value, response, saved row, page text), never private helpers.
@@ -61,4 +69,6 @@ Use `@pytest.mark.parametrize` or `it.each` when only the data changes between c
   of its whole file.
 - To run one file, use `npx vitest run <file>` or `uv run pytest <file> --no-cov`: `npm test` and
   plain `uv run pytest` fail on the coverage limit.
-- The test, lint, format and type checks in `AGENTS.md` pass for each side touched.
+- The test, lint, format and type checks in `AGENTS.md` pass for each side touched. Only coverage may
+  fail, and only because of the tests left for a student.
+- The user was told which tests were left for a student.

@@ -14,8 +14,10 @@ build and the full run are in "Commands" of [`AGENTS.md`](../../../AGENTS.md).
 Students must write some tests themselves.
 
 - If the issue marks tests as "Hand-written", do not write them, neither their `.feature` text, nor
-  their steps, nor the Page Object code that only they need. Tell the user that you left them out.
-  You may review them once the student has written them.
+  their steps, nor the Page Object code that only they need. Tell the user that you left them out,
+  and that the student must put a `hand-written` comment above each one. Once the student has
+  written theirs, you may review them and add the scenarios still missing. Change a scenario with
+  that comment only if the user asks.
 - If an issue that adds E2E scenarios has no such mark, ask the user, before writing any scenario,
   whether a student must write some of them by hand.
 

@@ -70,7 +70,10 @@ copy the one in `tests/test_ratings.py`):
 - each error in the endpoint's section, with its status and `detail`;
 - each mistake above that the endpoint could make.
 
+Leave out the tests that the issue marks as "Hand-written", as that skill says.
+
 ## Done when
 
-- Each line of the endpoint's section in the contract matches the code and has a test.
-- The checks that `AGENTS.md` asks for pass.
+- Each line of the endpoint's section in the contract matches the code and has a test, unless that
+  test was left for a student.
+- The checks that `AGENTS.md` asks for pass, except coverage when `write-unit-tests` allows it.

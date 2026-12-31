@@ -631,13 +631,15 @@ describe("pages", () => {
   it("keep the keyboard focus on Next when the page changes", async () => {
     stubApi({
       "/api/rankings?page=1": rankings([KIND_OF_BLUE_RANKED], { total: 100, page: 1 }),
-      "/api/rankings?page=2": rankings([HOMOGENIC_RANKED], { total: 100, page: 2 }),
+      "/api/rankings?page=2": after(100, rankings([HOMOGENIC_RANKED], { total: 100, page: 2 })),
     });
     const user = renderApp("/rankings");
     await screen.findByText("Page 1 of 5");
 
     await user.click(button("Next"));
 
+    // A browser takes the keyboard focus away from a `disabled` button; jsdom may not.
+    expect(button("Next")).toBeEnabled();
     expect(await screen.findByText("Page 2 of 5")).toBeInTheDocument();
     expect(button("Next")).toHaveFocus();
   });

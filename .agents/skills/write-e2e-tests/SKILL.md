@@ -89,6 +89,17 @@ uv run playwright trace snapshot <number> --phase after  # the page after one of
 uv run playwright trace close                            # remove the extracted files
 ```
 
+When a scenario fails in CI, its trace is in the `playwright-traces` artifact: at the bottom of the
+run's Summary page on GitHub, or downloaded with the command below. The run id is in the link that
+`gh pr checks <number>` prints for `E2E tests`. Then use the commands above with
+`test-results/ci/<test folder>/trace.zip`. The next local E2E run deletes `test-results/`. There is
+no artifact when the run stopped before a page was opened (for example, the app did not start): the
+error is then in the job log.
+
+```sh
+rm -rf test-results/ci && gh run download <run id> -n playwright-traces -D test-results/ci
+```
+
 For a person, `--headed --slowmo 500` shows the browser while the scenario runs, and
 `uv run playwright show-trace <trace.zip>` opens the trace in a window.
 

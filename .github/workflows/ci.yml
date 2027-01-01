@@ -100,3 +100,39 @@ jobs:
         run: npm run format:check
       - name: Type check
         run: npm run typecheck
+
+  e2e:
+    name: E2E tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install Python dependencies
+        run: uv sync --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Fails when the lock file does not match package.json.
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      # The tests use the build in frontend/dist, which is not in the repo.
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm run build
+      # --with-deps also installs the system packages that the browsers need on Linux.
+      - name: Install browsers
+        run: uv run playwright install --with-deps chromium webkit
+      - name: Run E2E tests
+        run: uv run pytest e2e --no-cov -v --tracing retain-on-failure
+      # No traces when the run stopped before a page was opened: the log has the error.
+      - name: Upload traces of failed scenarios
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
+          overwrite: true

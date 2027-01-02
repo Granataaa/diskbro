@@ -59,6 +59,13 @@ export function albumQueryOptions(id: string) {
   return queryOptions({ queryKey: ["albums", id], queryFn: () => fetchAlbum(id) });
 }
 
+export function similarAlbumsQueryOptions(id: number) {
+  return queryOptions({
+    queryKey: ["albums", "similar", id],
+    queryFn: () => apiRequest<AlbumSummary[]>(`/albums/${id}/similar`, { query: { limit: 5 } }),
+  });
+}
+
 async function fetchAlbum(id: string): Promise<AlbumDetail | null> {
   try {
     // Encoded, because an id typed by hand can have characters such as "/" or "?" in it.

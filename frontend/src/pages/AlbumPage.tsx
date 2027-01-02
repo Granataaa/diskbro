@@ -4,8 +4,10 @@ import { Link, NavigationType, useNavigationType, useParams } from "react-router
 
 import { type AlbumDetail, albumQueryOptions, type Track } from "../api/albums";
 import { AlbumCover } from "../components/AlbumCover";
+import { DiscogsLink } from "../components/DiscogsLink";
 import { TryAgainButton } from "../components/TryAgainButton";
 import { MyRating } from "../rating/MyRating";
+import { SimilarAlbums } from "../similar/SimilarAlbums";
 import { ratingText } from "../utils/ratingText";
 
 const PAGE_HEADING = "text-2xl font-bold";
@@ -53,51 +55,55 @@ export function AlbumPage() {
 
 function AlbumContent({ album }: { album: AlbumDetail }) {
   return (
-    <div className="flex flex-col gap-8 sm:flex-row">
-      {/* shrink-0: a long track title must not make the cover smaller. */}
-      <div className="w-full max-w-xs shrink-0">
-        <AlbumCover key={album.cover_url} url={album.cover_url} title={album.title} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h1 className={`${PAGE_HEADING} wrap-anywhere`}>{album.title}</h1>
-        <p className="text-lg wrap-anywhere text-gray-700">{album.artist}</p>
-        <dl className="mt-4 space-y-2">
-          {album.year !== null && <InfoRow name="Year">{album.year}</InfoRow>}
-          {album.genres.length > 0 && (
-            <InfoRow name="Genres">
-              <ul className="flex flex-wrap gap-2">
-                {album.genres.map((genre, index) => (
-                  <li key={index} className="rounded-full bg-gray-200 px-3 py-0.5 text-sm">
-                    {genre}
-                  </li>
-                ))}
-              </ul>
-            </InfoRow>
+    <>
+      <div className="flex flex-col gap-8 sm:flex-row">
+        {/* shrink-0: a long track title must not make the cover smaller. */}
+        <div className="w-full max-w-xs shrink-0">
+          <AlbumCover key={album.cover_url} url={album.cover_url} title={album.title} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className={`${PAGE_HEADING} wrap-anywhere`}>{album.title}</h1>
+          <p className="text-lg wrap-anywhere text-gray-700">{album.artist}</p>
+          <dl className="mt-4 space-y-2">
+            {album.year !== null && <InfoRow name="Year">{album.year}</InfoRow>}
+            {album.genres.length > 0 && (
+              <InfoRow name="Genres">
+                <ul className="flex flex-wrap gap-2">
+                  {album.genres.map((genre, index) => (
+                    <li key={index} className="rounded-full bg-gray-200 px-3 py-0.5 text-sm">
+                      {genre}
+                    </li>
+                  ))}
+                </ul>
+              </InfoRow>
+            )}
+            {album.label !== null && <InfoRow name="Label">{album.label}</InfoRow>}
+          </dl>
+          {album.discogs_id !== null && (
+            <p className="mt-4 text-sm">
+              <DiscogsLink href={`https://www.discogs.com/release/${album.discogs_id}`} />
+            </p>
           )}
-          {album.label !== null && <InfoRow name="Label">{album.label}</InfoRow>}
-        </dl>
-        {album.discogs_id !== null && (
-          <p className="mt-4 text-sm">
-            <a href={`https://www.discogs.com/release/${album.discogs_id}`} className={LINK}>
-              Data provided by Discogs.
-            </a>
-          </p>
-        )}
-        <section className="mt-8">
-          <h2 className={SECTION_HEADING}>Rating</h2>
-          <p className="mt-2">{ratingText(album.average_rating, album.rating_count)}</p>
-          <MyRating albumId={album.id} />
-        </section>
-        <section className="mt-8">
-          <h2 className={SECTION_HEADING}>Tracklist</h2>
-          {album.tracklist.length > 0 ? (
-            <TrackTable tracks={album.tracklist} />
-          ) : (
-            <p className="mt-2">No tracklist available</p>
-          )}
-        </section>
+          <section className="mt-8">
+            <h2 className={SECTION_HEADING}>Rating</h2>
+            <p className="mt-2">{ratingText(album.average_rating, album.rating_count)}</p>
+            <MyRating albumId={album.id} />
+          </section>
+          <section className="mt-8">
+            <h2 className={SECTION_HEADING}>Tracklist</h2>
+            {album.tracklist.length > 0 ? (
+              <TrackTable tracks={album.tracklist} />
+            ) : (
+              <p className="mt-2">No tracklist available</p>
+            )}
+          </section>
+        </div>
       </div>
-    </div>
+      <section className="mt-8">
+        <h2 className={SECTION_HEADING}>Similar albums</h2>
+        <SimilarAlbums albumId={album.id} />
+      </section>
+    </>
   );
 }
 

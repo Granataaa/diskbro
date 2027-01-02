@@ -5,12 +5,16 @@ description = "Discover, catalogue and rate music albums, with data imported fro
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "chromadb>=1.5.9",
     "fastapi>=0.165.1",
     "httpx2>=2.17.1",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "sqlalchemy>=2.1.9",
+    # Used only by ChromaDB: 1.5.9 breaks with tokenizers 1.0 ("'tokenizers.Tokenizer' object has no
+    # attribute 'enable_truncation'").
+    "tokenizers<1.0",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -55,6 +59,9 @@ error-on-warning = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=backend --cov-report=term-missing"
+markers = [
+    "real_similarity_model: runs the code that loads and saves the language model, not a fake",
+]
 
 [tool.coverage.run]
 branch = true

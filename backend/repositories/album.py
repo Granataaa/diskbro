@@ -19,6 +19,11 @@ def get_album(session: Session, album_id: int) -> Album | None:
         return None
 
 
+def list_albums(session: Session) -> list[Album]:
+    """Return every album of the catalogue."""
+    return list(session.scalars(select(Album)))
+
+
 def find_albums(
     session: Session,
     *,

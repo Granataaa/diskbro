@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { DiscogsLink } from "./DiscogsLink";
 import { PageButtons } from "./PageButtons";
 import { TryAgainButton } from "./TryAgainButton";
 
@@ -48,9 +49,7 @@ export function PagedAlbums<Item>({
           />
         )}
         <p className="mt-8 text-sm">
-          <a href="https://www.discogs.com" className={LINK}>
-            Data provided by Discogs.
-          </a>
+          <DiscogsLink />
         </p>
       </>
     );

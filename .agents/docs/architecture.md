@@ -14,7 +14,8 @@
   it after the first build. Without a build, only the API runs.
 - Every API route lives under `/api`. `/api`, `/assets` (build files) and FastAPI's `/docs`,
   `/redoc` and `/openapi.json` can never be page addresses.
-- Backend layers, plain functions unless they hold state (`LoginLimiter`):
+- Backend layers, plain functions unless they hold state (`LoginLimiter`,
+  `TextIndex`, `ModelLoader`):
   - Router, `backend/api/`: HTTP only; calls a service and turns its exceptions into
     `HTTPException`. A plain read with no business rule, such as `get_current_user` finding the
     user, calls the repository directly. Only the health check runs its own SQL, to test the
@@ -42,7 +43,20 @@
 - Failed logins are counted in memory, separately in each server process. The count is per user, not
   per client, so anyone who knows a username can lock its owner out of logging in by repeating wrong
   passwords. We accept this for this project.
-- ChromaDB runs embedded in the app, no separate server.
+- Similar albums (`backend/services/similar_albums.py`) use ChromaDB, which runs inside the app, no
+  separate server:
+  - Its data is only in memory and is calculated again after each start: SQLite is the only saved
+    copy. The Docker volume (#32) therefore needs only SQLite.
+  - It holds one entry per different text, not per album: with many identical entries, ChromaDB
+    leaves some out of its answers.
+  - The text of an album is its genres and its decade, built only in `describe_album`.
+- The language model that compares the texts is `all-MiniLM-L6-v2` (`backend/similarity_model.py`):
+  - The app downloads it in the background at the first start and keeps it in
+    `~/.cache/chroma/onnx_models`. `uv run python -m backend.similarity_model` saves it by hand.
+  - Without it only the similar albums answer 503, and a later request tries the download again.
+  - The Docker image (#31) must contain the model, in the cache folder of the user that runs the
+    app.
+  - `tokenizers` stays below 1.0, because ChromaDB 1.5.9 breaks with 1.0.
 - Discogs data is imported locally with a script and committed as JSON (see
   [Seed data](../../docs/seed-data.md)); the app loads it into SQLite at startup when the
   database has no albums. The Discogs token stays in `.env` as `DISKBRO_DISCOGS_TOKEN`, never in

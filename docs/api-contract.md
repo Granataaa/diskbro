@@ -87,6 +87,7 @@ Fixed `detail` texts:
 | 409 | Register with a taken username | `"Username already taken"` |
 | 409 | Add an album that already exists | `"Album already exists"` |
 | 429 | Log in after too many failed logins (header `Retry-After: <seconds>`) | `"Too many failed logins"` |
+| 503 | Similar albums while the language model is not available | `"Similar albums not available"` |
 
 **The frontend decides on the status code only, never on the `detail` text.**
 
@@ -104,6 +105,7 @@ Fixed `detail` texts:
 | 422 | Validation error: every input rule, including those checked outside the schema and those #19 adds |
 | 429 | Too many failed logins |
 | 500 | Unexpected server error; plain-text body, not JSON |
+| 503 | Similar albums not available yet: the language model is missing or still being downloaded |
 
 **A 400 is only for a body that cannot be read.** Text that is not valid JSON, or that breaks an input rule, is a 422.
 
@@ -749,6 +751,10 @@ Example with `C = 3.5`: an album with 1 rating of 5 scores (1 × 5 + 5 × 3.5) /
 
 **Success:** `200`, a plain JSON array (not paginated) of [Album summary](#album-summary), most similar first. It never contains the album itself.
 
+- Albums are compared by genres and decade only. Albums with the same genres (in any order) and the same decade are always equally similar.
+- Equally similar albums are ordered by closest release year, then by lower `id`; those without a year come after those with one. When the requested album has no year, only the `id` decides.
+- An album with neither genres nor a year gives `[]`, also while the language model is not available, and never appears in the list of another album.
+
 ```json
 [
   {
@@ -767,6 +773,7 @@ Example with `C = 3.5`: an album with 1 rating of 5 scores (1 × 5 + 5 × 3.5) /
 
 - `404` → the album does not exist → `"Album not found"`.
 - `422` → bad `limit`, or `id` is not an integer → validation error list, see [Errors](#errors).
+- `503` → the language model is not available → `"Similar albums not available"`. A later request can succeed. The `404` and the `422` are given also while the model is not available.
 
 ## Health
 

@@ -9,6 +9,7 @@ from backend.db.session import SessionDep
 from backend.models import User
 from backend.repositories.user import get_user
 from backend.services.login_limiter import LoginLimiter
+from backend.services.similar_albums import TextIndex
 from backend.services.tokens import read_user_id
 
 
@@ -22,8 +23,14 @@ def get_login_limiter(request: Request) -> LoginLimiter:
     return request.app.state.login_limiter
 
 
+def get_text_index(request: Request) -> TextIndex:
+    """Return the app's index of the album texts."""
+    return request.app.state.text_index
+
+
 SecretKeyDep = Annotated[bytes, Depends(get_secret_key)]
 LoginLimiterDep = Annotated[LoginLimiter, Depends(get_login_limiter)]
+TextIndexDep = Annotated[TextIndex, Depends(get_text_index)]
 
 
 def get_current_user(

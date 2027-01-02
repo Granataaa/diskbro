@@ -41,6 +41,11 @@
   build it directly, e.g. `Album(...)`.
 - Tests that involve Discogs use the `discogs` and `sleep` fixtures from `tests/conftest.py`, so
   that no test reaches the real API or really waits.
+- Every unit test gets a fake language model through the autouse fixture `similarity_model`, so that
+  starting an app never loads or downloads the real one. The marker `real_similarity_model` turns
+  the fake off. Only one test uses the real model file
+  (`test_similar_albums_put_the_same_genre_first_with_the_real_model`), and it downloads the model
+  when it is not saved.
 - Mocks and spies use `mocker` from `pytest-mock` (`mocker.patch`, `mocker.spy`), with no custom
   helper. `monkeypatch` is for environment variables and the working directory.
 - Never name a parameter or fixture of a unit test `page`, `context`, `new_context`, `browser`,

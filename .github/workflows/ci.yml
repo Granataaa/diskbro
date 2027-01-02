@@ -47,9 +47,18 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - name: Install dependencies
         run: uv sync --locked
+      # The model that finds similar albums: 83 MB to download without this.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx
+          key: all-MiniLM-L6-v2-${{ runner.os }}
+      # Downloads, with a progress bar in the log, only when the cache did not have the model.
+      - name: Save the language model
+        run: uv run python -m backend.similarity_model
       # Coverage below 90% fails this step (see [tool.coverage.report] in pyproject.toml).
+      # -v names each test, to see in the log that the one with the real model ran.
       - name: Run unit tests with coverage
-        run: uv run pytest
+        run: uv run pytest -v
       - name: Write coverage summary
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"

@@ -20,6 +20,7 @@ from backend.models import create_tables
 from backend.seed_data import SEED_FILE
 from backend.services.login_limiter import LoginLimiter
 from backend.services.seed_loader import load_seed_albums
+from backend.services.similar_albums import TextIndex
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -27,17 +28,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     engine = create_db_engine(settings.database_url)
     session_factory = create_session_factory(engine)
+    text_index = TextIndex()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        """Create the tables and load the seed on startup, release the connections on shutdown."""
+        """Prepare the database and the language model on startup, release them on shutdown.
+
+        A missing model is downloaded in the background: neither the startup nor the shutdown waits
+        for it.
+        """
         try:
             create_tables(engine)
             if settings.load_seed_data:
                 with session_factory() as session:
                     load_seed_albums(session, SEED_FILE)
+            text_index.start()
             yield
         finally:
+            text_index.close()
             engine.dispose()
 
     app = FastAPI(title="diskbro", lifespan=lifespan)
@@ -46,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         MIN_SECRET_KEY_BYTES
     )
     app.state.login_limiter = LoginLimiter()
+    app.state.text_index = text_index
     app.include_router(health_router, prefix="/api")
     app.include_router(albums_router, prefix="/api")
     app.include_router(rankings_router, prefix="/api")

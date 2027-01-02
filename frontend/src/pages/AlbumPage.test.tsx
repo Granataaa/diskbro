@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,6 +7,7 @@ import {
   type Answer,
   comeBackToTab,
   createStubApi,
+  type FetchMock,
   json,
   noAnswer,
   pageOf,
@@ -50,6 +51,8 @@ const invalidId: Answer = () =>
   Promise.resolve(Response.json({ detail: [{ type: "int_parsing" }] }, { status: 422 }));
 
 const stubApi = createStubApi({
+  "/api/albums/1/similar": json([]),
+  "/api/albums/2/similar": json([]),
   "/api/rankings": pageOf([]),
   "/api/genres": json([]),
   "/api/years": json([]),
@@ -68,6 +71,10 @@ function findHeading(name: string) {
 
 function queryHeading(name: string) {
   return screen.queryByRole("heading", { level: 1, name });
+}
+
+function albumRequests(fetchMock: FetchMock) {
+  return fetchMock.mock.calls.filter(([url]) => url === "/api/albums/1");
 }
 
 function goOffline() {
@@ -99,7 +106,10 @@ describe("album", () => {
     renderAppWithAlbumLinks("/albums/1");
 
     expect(await findHeading("Kind of Blue")).toBeInTheDocument();
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/albums/1"]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/albums/1",
+      "/api/albums/1/similar?limit=5",
+    ]);
     expect(within(screen.getByRole("banner")).getByRole("navigation")).toBeInTheDocument();
     expect(screen.getByText("Miles Davis")).toBeInTheDocument();
     expect(screen.getByText("1959")).toBeInTheDocument();
@@ -279,7 +289,8 @@ describe("loading and errors", () => {
     expect(screen.getByText("Loading…")).toBeInTheDocument();
     await advance(5000);
     expect(await findHeading("Kind of Blue")).toBeInTheDocument();
-    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+    // The similar albums have their own "Loading…", for a moment.
+    await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
   });
 
   it.each([
@@ -368,12 +379,12 @@ describe("loading and errors", () => {
     answers["/api/albums/1"] = serverError;
     await comeBackToTab();
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(albumRequests(fetchMock)).toHaveLength(2);
     expectOnlyAlbum();
 
     await waitForRetries();
 
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(albumRequests(fetchMock)).toHaveLength(5);
     expectOnlyAlbum();
   });
 
@@ -393,7 +404,7 @@ describe("loading and errors", () => {
     await comeBackToTab();
     await waitForRetries();
 
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(albumRequests(fetchMock)).toHaveLength(6);
     expect(queryHeading("Album not found")).toBeInTheDocument();
     expect(queryHeading("Kind of Blue")).not.toBeInTheDocument();
   });
